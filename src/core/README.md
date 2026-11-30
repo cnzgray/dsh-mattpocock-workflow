@@ -20,8 +20,11 @@
 - 父子关系也是纯数据：`ticket.ts` 的 `HierarchyKind` 声明后端能力（`native` / `convention` / `none`），
   `Ticket.parent` 只存父级引用字符串；`markdown.ts` 从 `## Comments` 之前的 `Parent: NN` 解析同一 feature 下的父票路径，
   缺失、自引用与跨 feature 引用都按无父级处理。父子关系不参与 `classify.ts` 的判定。
-- `snapshot-store.ts` 的格式版本 3 把 `hierarchy` 与工单的 `parent` 一起缓存；版本不符或缺字段的旧条目整份作废，
-  由宿主重拉，避免把没有父子边的旧数据当成完整的树。
+- `snapshot-store.ts` 的格式版本随工单形状扩展递增，把 `hierarchy`、工单的 `parent`、结构化分配人、
+  正文摘要与评论数一起缓存；版本不符或缺字段的旧条目整份作废，
+  由宿主重拉，避免把缺字段的旧数据当成完整数据。
+- `excerpt.ts` 把 Markdown 正文压成一行纯文本摘要（默认最多 240 个码点），只做保守的格式剥离；
+  详情正文仍由 `TicketDetail.body` 原样负责。
 
 ## 指标与压力判档（`metrics.ts`）
 

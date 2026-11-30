@@ -48,6 +48,32 @@ describe('快照服务', () => {
     expect(result.tickets[0]?.author).toEqual(AUTHOR)
   })
 
+  it('正文摘要、评论数与结构化分配人随快照透传', async () => {
+    const person = {
+      login: 'alice',
+      displayName: 'Alice',
+      avatarUrl: 'https://example.com/a.png',
+    }
+    const { service } = serviceWith([
+      snapshot({
+        tickets: [
+          ticket({
+            number: 1,
+            assignees: [person],
+            excerpt: '正文摘要。',
+            commentCount: 0,
+          }),
+        ],
+      }),
+    ])
+
+    const result = expectOk(await service.handle('snapshot.get', { workspaceRoot: ROOT }))
+
+    expect(result.tickets[0]?.assignees).toEqual([person])
+    expect(result.tickets[0]?.excerpt).toBe('正文摘要。')
+    expect(result.tickets[0]?.commentCount).toBe(0)
+  })
+
   it('本地 Markdown 快照保留 backend、ref 与空编号', async () => {
     const { service } = serviceWith(
       [
