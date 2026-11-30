@@ -4,9 +4,10 @@
  *
  * 这里不发起任何请求，也不执行任何命令。
  */
-import { readAuthor, type AuthorFields } from '../../core/author.ts'
+import { readAuthor, readAuthors, type AuthorFields } from '../../core/author.ts'
 import type { BlockerReference } from '../../core/blocked-by.ts'
-import { isRecord } from '../../core/json.ts'
+import { plainExcerpt } from '../../core/excerpt.ts'
+import { isRecord, readNonNegativeInteger } from '../../core/json.ts'
 import { parseRepositorySegment } from '../../core/remote.ts'
 import type { Ticket, TicketState } from '../../core/ticket.ts'
 import { readWebUrl } from '../../core/ticket-detail.ts'
@@ -150,6 +151,8 @@ function parseIssue(value: unknown, index: number, avatarBaseUrl?: string): Pars
   const url = readWebUrl(value.html_url)
   const body = typeof value.body === 'string' ? value.body : ''
   const parent = readParent(body, number)
+  const excerpt = plainExcerpt(giteaExcerptBody(body))
+  const commentCount = readNonNegativeInteger(value.comments)
 
   return {
     ticket: {
@@ -159,7 +162,7 @@ function parseIssue(value: unknown, index: number, avatarBaseUrl?: string): Pars
       state,
       labels: readLabels(value.labels),
       author: readAuthor(value.user, AUTHOR_FIELDS, avatarBaseUrl),
-      assignees: readAssignees(value.assignees),
+      assignees: readAuthors(value.assignees, AUTHOR_FIELDS, avatarBaseUrl),
       createdAt: readString(value.created_at, `第 ${String(number)} 张票的创建时间`),
       updatedAt: readString(value.updated_at, `第 ${String(number)} 张票的更新时间`),
       openBlockers: 0,
@@ -167,9 +170,18 @@ function parseIssue(value: unknown, index: number, avatarBaseUrl?: string): Pars
       ...(closedAt === undefined ? {} : { closedAt }),
       ...(url === undefined ? {} : { url }),
       ...(parent === undefined ? {} : { parent }),
+      ...(excerpt === undefined ? {} : { excerpt }),
+      ...(commentCount === undefined ? {} : { commentCount }),
     },
     body,
   }
+}
+
+/** 摘要跳过正文开头的 `Part of` / `Blocked by` 元信息行。 */
+function giteaExcerptBody(body: string): string {
+  return body
+    .replace(/^\s*Part of #\d+\s*(?:\r?\n|$)/i, '')
+    .replace(/^\s*Blocked by:\s*[^\n]*(?:\r?\n|$)/i, '')
 }
 
 /**
@@ -219,24 +231,6 @@ export function parseViewer(body: string): string | null {
   if (!isRecord(payload)) return null
   const login = payload.login
   return typeof login === 'string' && login.length > 0 ? login : null
-}
-
-/**
- * 分配人登录名。字段缺失、不是数组、条目不是对象或登录名为空时跳过该条目；
- * 一次脏数据只按空数组处理，不让整张列表失败。
- * @param value - Gitea issue 的 `assignees`。
- * @returns 登录名数组。
- */
-function readAssignees(value: unknown): readonly string[] {
-  if (!Array.isArray(value)) return []
-
-  const logins: string[] = []
-  for (const assignee of value) {
-    if (!isRecord(assignee)) continue
-    const login = assignee.login
-    if (typeof login === 'string' && login.length > 0) logins.push(login)
-  }
-  return logins
 }
 
 function readString(value: unknown, field: string): string {

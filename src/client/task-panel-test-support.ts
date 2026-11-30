@@ -36,7 +36,7 @@ export const TICKETS: readonly TicketSnapshot[] = [
     skillActionReason: 'ready-for-agent',
     labels: ['enhancement', 'ready-for-agent'],
     author: AUTHOR,
-    assignees: [AUTHOR.login],
+    assignees: [AUTHOR],
     createdAt: '2026-11-01T00:00:00Z',
     updatedAt: '2026-11-05T00:00:00Z',
     openBlockers: 0,

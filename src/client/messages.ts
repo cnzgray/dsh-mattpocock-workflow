@@ -165,6 +165,7 @@ export const zh = {
   'relative.days': '{count} 天前',
 
   'ticket.avatar.label': '创建人：{name}',
+  'ticket.avatar.assigneeLabel': '分配人：{name}',
   'ticket.author.title': '{name}（@{login}）',
   'ticket.number.copyAria': '复制 #{number} 的链接',
   'ticket.number.copiedTitle': '已复制链接',
@@ -713,6 +714,7 @@ export const en: Record<MessageKey, string> = {
   'relative.days': '{count} d ago',
 
   'ticket.avatar.label': 'Created by {name}',
+  'ticket.avatar.assigneeLabel': 'Assigned to {name}',
   'ticket.author.title': '{name} (@{login})',
   'ticket.number.copyAria': 'Copy the link to #{number}',
   'ticket.number.copiedTitle': 'Link copied',

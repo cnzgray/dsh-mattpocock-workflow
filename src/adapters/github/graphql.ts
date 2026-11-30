@@ -2,9 +2,10 @@
  * 解析 `gh api graphql` 的工单输出。输入是录制或真实的 JSON 文本，
  * 不在这里发起任何请求。
  */
-import { readAuthor, type AuthorFields } from '../../core/author.ts'
-import { isRecord } from '../../core/json.ts'
-import type { Ticket, TicketState } from '../../core/ticket.ts'
+import { readAuthor, readAuthors, type AuthorFields } from '../../core/author.ts'
+import { plainExcerpt } from '../../core/excerpt.ts'
+import { isRecord, readNonNegativeInteger } from '../../core/json.ts'
+import type { Ticket, TicketAuthor, TicketState } from '../../core/ticket.ts'
 import { readWebUrl } from '../../core/ticket-detail.ts'
 import { TrackerError } from '../../core/tracker-error.ts'
 
@@ -127,6 +128,9 @@ function parseIssueNode(value: unknown, index: number, repository: string | unde
   const closedAt = readClosedAt(value.closedAt, number)
   const url = readWebUrl(value.url)
   const parent = readParent(value.parent, number, repository)
+  const bodyText = typeof value.bodyText === 'string' ? value.bodyText : undefined
+  const excerpt = bodyText === undefined ? undefined : plainExcerpt(bodyText)
+  const commentCount = readCommentTotal(value.comments)
 
   return {
     ref: `#${String(number)}`,
@@ -135,13 +139,15 @@ function parseIssueNode(value: unknown, index: number, repository: string | unde
     state,
     labels: readLabels(value.labels),
     author: readAuthor(value.author, AUTHOR_FIELDS),
-    assignees: readAssignees(value.assignees),
+    assignees: readUserNodes(value.assignees),
     createdAt: readString(value.createdAt, `第 ${String(number)} 张票的创建时间`),
     updatedAt: readString(value.updatedAt, `第 ${String(number)} 张票的更新时间`),
     openBlockers: readOpenBlockers(value.issueDependenciesSummary),
     ...(closedAt === undefined ? {} : { closedAt }),
     ...(url === undefined ? {} : { url }),
     ...(parent === undefined ? {} : { parent }),
+    ...(excerpt === undefined ? {} : { excerpt }),
+    ...(commentCount === undefined ? {} : { commentCount }),
   }
 }
 
@@ -223,24 +229,19 @@ function readLabels(value: unknown): readonly string[] {
   return labels
 }
 
-/**
- * 分配人登录名。字段缺失、不是数组、条目不是对象或登录名为空时跳过该条目；
- * 一次脏数据只按空数组处理，不让整张列表失败。
- * @param value - GraphQL 的 `assignees` 连接。
- * @returns 登录名数组。
- */
-function readAssignees(value: unknown): readonly string[] {
+/** 分配人连接（`{ nodes: [...] }`）里的用户。 */
+function readUserNodes(value: unknown): readonly TicketAuthor[] {
   if (!isRecord(value)) return []
-  const nodes = value.nodes
-  if (!Array.isArray(nodes)) return []
+  return readAuthors(value.nodes, AUTHOR_FIELDS)
+}
 
-  const logins: string[] = []
-  for (const node of nodes) {
-    if (!isRecord(node)) continue
-    const login = node.login
-    if (typeof login === 'string' && login.length > 0) logins.push(login)
-  }
-  return logins
+/**
+ * 评论总数：缺失或形状不对时省略。评论数是列表展示的增强信息，
+ * 不值得为它让整页列表失败。
+ */
+function readCommentTotal(value: unknown): number | undefined {
+  if (!isRecord(value)) return undefined
+  return readNonNegativeInteger(value.totalCount)
 }
 
 /**

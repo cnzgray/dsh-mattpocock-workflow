@@ -25,11 +25,30 @@ describe('GraphQL 工单解析', () => {
         displayName: 'Cnzgray',
         avatarUrl: 'https://avatars.githubusercontent.com/u/1234?v=4',
       },
-      assignees: ['alice'],
+      assignees: [
+        {
+          login: 'alice',
+          displayName: 'Alice',
+          avatarUrl: 'https://avatars.githubusercontent.com/u/2?v=4',
+        },
+      ],
       createdAt: '2026-11-12T14:11:22Z',
       updatedAt: '2026-11-12T14:11:38Z',
       openBlockers: 0,
+      excerpt: '目标 在右侧栏显示任务面板。',
+      commentCount: 3,
     })
+  })
+
+  it('正文摘要与评论数缺失时省略字段', () => {
+    const parsed = parseIssueGraphql(GH_ISSUES_OUTPUT)
+
+    const bare = parsed.tickets.find((ticket) => ticket.number === 9)
+    expect(bare?.excerpt).toBeUndefined()
+    expect(bare?.commentCount).toBeUndefined()
+    expect(Object.hasOwn(bare ?? {}, 'excerpt')).toBe(false)
+    expect(Object.hasOwn(bare ?? {}, 'commentCount')).toBe(false)
+    expect(parsed.tickets.find((ticket) => ticket.number === 12)?.commentCount).toBe(0)
   })
 
   it('把阻塞汇总映射成未关闭阻塞数', () => {
@@ -89,6 +108,8 @@ describe('GraphQL 工单解析', () => {
 
     expect(parsed.viewer).toBeNull()
     expect(parsed.tickets[0]?.assignees).toEqual([])
+    expect(parsed.tickets[0]?.excerpt).toBeUndefined()
+    expect(parsed.tickets[0]?.commentCount).toBeUndefined()
   })
 
   it('分配人字段异常时跳过脏条目，不让整张列表失败', () => {
@@ -114,7 +135,9 @@ describe('GraphQL 工单解析', () => {
       },
     })
 
-    expect(parseIssueGraphql(output).tickets[0]?.assignees).toEqual(['alice'])
+    expect(parseIssueGraphql(output).tickets[0]?.assignees).toEqual([
+      { login: 'alice', displayName: null, avatarUrl: null },
+    ])
   })
 
   it('缺少创建人时整张票仍然可用，创建人为 null', () => {

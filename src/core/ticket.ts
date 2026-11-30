@@ -38,8 +38,8 @@ export interface Ticket {
   readonly labels: readonly string[]
   /** 创建人；本地 Markdown 没有创建人，为 null。 */
   readonly author: TicketAuthor | null
-  /** 分配人的远端登录名；后端没有分配人概念时为空数组。 */
-  readonly assignees: readonly string[]
+  /** 分配人；后端没有分配人概念时为空数组。列表用它筛选「分配给我」并展示头像。 */
+  readonly assignees: readonly TicketAuthor[]
   readonly createdAt: string
   readonly updatedAt: string
   /**
@@ -68,6 +68,13 @@ export interface Ticket {
    * 当前列表里找到的引用画成父子树，其余只显示父级提示。
    */
   readonly parent?: string
+  /**
+   * 正文纯文本摘要，最多 240 个字符；后端给不出正文时省略。
+   * 只用于列表展示，详情仍读 `TicketDetail.body`。
+   */
+  readonly excerpt?: string
+  /** 评论总数；后端给不出时省略，0 表示确实没有评论。 */
+  readonly commentCount?: number
 }
 
 /** 后端返回的一次拉取结果。 */

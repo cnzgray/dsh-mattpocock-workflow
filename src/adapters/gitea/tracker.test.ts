@@ -37,7 +37,9 @@ describe('Gitea 工单后端', () => {
       ['#9', 9, 'closed'],
     ])
     expect(snapshot.viewer).toBe('cnzgray')
-    expect(snapshot.tickets.map((ticket) => ticket.assignees)).toEqual([['alice'], ['cnzgray'], []])
+    expect(
+      snapshot.tickets.map((ticket) => ticket.assignees.map((author) => author.login)),
+    ).toEqual([['alice'], ['cnzgray'], []])
   })
 
   it('身份查询失败时列表仍然成功，当前用户为 null', async () => {

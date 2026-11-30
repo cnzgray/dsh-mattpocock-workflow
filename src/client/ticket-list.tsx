@@ -9,7 +9,6 @@ import { TRIAGE_LABELS } from '../protocol/labels.ts'
 import type { TicketAuthor, TicketSnapshot, TicketStatus } from '../protocol/tracker.ts'
 import { authorName, authorTitle } from './author-text.ts'
 import { useI18n } from './i18n.tsx'
-import { PersonIcon } from './icons.tsx'
 import type { InjectionTarget, PromptInjection } from './injection.ts'
 import type { MessageKey } from './messages.ts'
 import { formatRelativeTime } from './relative-time.ts'
@@ -29,9 +28,9 @@ import { TicketAvatar } from './ticket-avatar.tsx'
 import { TicketNumber } from './ticket-number.tsx'
 import {
   ASSIGNEE_GROUP_STYLE,
-  ASSIGNEE_ICON_STYLE,
   ASSIGNEE_MORE_STYLE,
   ASSIGNEE_NAME_STYLE,
+  ASSIGNEE_PERSON_STYLE,
   AUTHOR_GROUP_STYLE,
   AUTHOR_NAME_STYLE,
   CARD_CONTENT_STYLE,
@@ -40,6 +39,7 @@ import {
   LABEL_BADGE_STYLE,
   PARENT_BADGE_STYLE,
   ROW_AGE_STYLE,
+  TICKET_EXCERPT_STYLE,
   TREE_CHILD_COUNT_STYLE,
   TREE_INDENT,
   TREE_TOGGLE_STYLE,
@@ -216,6 +216,11 @@ function TicketRow(props: TicketRowProps): React.ReactElement {
           {ticket.title}
         </span>
         <MetaRow ticket={ticket} row={props.row} now={props.now} fields={props.fields} />
+        {ticket.excerpt === undefined ? null : (
+          <span data-testid="ticket-excerpt" style={TICKET_EXCERPT_STYLE}>
+            {ticket.excerpt}
+          </span>
+        )}
       </div>
       <SkillActionBadge
         ticket={ticket}
@@ -289,11 +294,11 @@ function MetaRow(props: {
   )
 }
 
-/** 分配人区：小人图标后接裸远端登录名，最多两个，其余折成 `+N`；不读头像。 */
-function AssigneeMeta(props: { readonly assignees: readonly string[] }): React.ReactElement {
+/** 分配人区：头像 + 名字，最多两个，其余折成 `+N`；没有头像时退回首字母色块。 */
+function AssigneeMeta(props: { readonly assignees: readonly TicketAuthor[] }): React.ReactElement {
   const { t } = useI18n()
   const separator = t('row.assigneesSeparator')
-  const all = props.assignees.join(separator)
+  const all = props.assignees.map((author) => authorName(author)).join(separator)
   const shown = props.assignees.slice(0, MAX_ROW_ASSIGNEES)
   const hidden = props.assignees.length - shown.length
 
@@ -305,12 +310,14 @@ function AssigneeMeta(props: { readonly assignees: readonly string[] }): React.R
       title={t('row.assigneesTitle', { names: all })}
       style={ASSIGNEE_GROUP_STYLE}
     >
-      <span aria-hidden="true" style={ASSIGNEE_ICON_STYLE}>
-        <PersonIcon />
-      </span>
-      <span data-testid="ticket-assignee" style={ASSIGNEE_NAME_STYLE}>
-        {shown.join(separator)}
-      </span>
+      {shown.map((author) => (
+        <span key={author.login} style={ASSIGNEE_PERSON_STYLE}>
+          <TicketAvatar author={author} role="assignee" testId="ticket-assignee-avatar" />
+          <span data-testid="ticket-assignee" style={ASSIGNEE_NAME_STYLE}>
+            {authorName(author)}
+          </span>
+        </span>
+      ))}
       {hidden > 0 ? (
         <span
           data-testid="ticket-assignee-more"

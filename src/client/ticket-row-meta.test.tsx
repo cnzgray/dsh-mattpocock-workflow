@@ -312,9 +312,23 @@ describe('工单行的标签', () => {
   })
 })
 
+describe('工单行的正文摘要', () => {
+  it('有摘要时显示在元信息下方，没有摘要时不渲染', async () => {
+    await renderRows([
+      ticket({ ref: '#31', title: '有摘要', excerpt: '目标 把正文摘要在列表里展示出来。' }),
+      ticket({ ref: '#32', title: '没摘要' }),
+    ])
+
+    expect(within(rowFor('#31')).getByTestId('ticket-excerpt').textContent).toBe(
+      '目标 把正文摘要在列表里展示出来。',
+    )
+    expect(within(rowFor('#32')).queryByTestId('ticket-excerpt')).toBeNull()
+  })
+})
+
 describe('工单行的可选字段', () => {
   it('默认不显示更新时间与分配人，与加入开关前一致', async () => {
-    await renderRows([ticket({ ref: '#20', title: '默认显示', author: ALICE, assignees: ['bob'] })])
+    await renderRows([ticket({ ref: '#20', title: '默认显示', author: ALICE, assignees: [BOB] })])
 
     const row = rowFor('#20')
     openDisplayMenu()
@@ -401,31 +415,47 @@ describe('工单行的可选字段', () => {
     expect(within(rowFor('#24')).queryByTestId('ticket-age')).toBeNull()
   })
 
-  it('打开分配人后显示裸登录名，两个以内不折叠', async () => {
-    await renderRows([ticket({ ref: '#25', title: '两个分配人', assignees: ['alice', 'bob'] })])
+  it('打开分配人后显示头像与名字，两个以内不折叠', async () => {
+    await renderRows([ticket({ ref: '#25', title: '两个分配人', assignees: [ALICE, BOB] })])
 
     openDisplayMenu()
     fireEvent.click(screen.getByTestId('display-assignees'))
 
     const group = within(rowFor('#25')).getByTestId('ticket-assignees')
-    expect(within(group).getByTestId('ticket-assignee').textContent).toBe('alice, bob')
+    expect(
+      within(group)
+        .getAllByTestId('ticket-assignee')
+        .map((item) => item.textContent),
+    ).toEqual(['Alice Zhang', 'bob'])
     expect(within(group).queryByTestId('ticket-assignee-more')).toBeNull()
-    expect(group.getAttribute('title')).toContain('alice, bob')
+    expect(group.getAttribute('title')).toContain('Alice Zhang, bob')
+
+    const avatars = within(group).getAllByTestId('ticket-assignee-avatar')
+    expect(avatars).toHaveLength(2)
+    expect(avatars[0]?.tagName).toBe('IMG')
+    expect(avatars[0]?.getAttribute('src')).toBe(AVATAR)
+    expect(avatars[0]?.getAttribute('aria-label')).toBe('分配人：Alice Zhang')
+    expect(avatars[1]?.tagName).toBe('SPAN')
+    expect(avatars[1]?.textContent).toBe('B')
+    expect(avatars[1]?.getAttribute('aria-label')).toBe('分配人：bob')
   })
 
-  it('分配人超过两个时折成 +N，悬停说明列出全部登录名', async () => {
-    await renderRows([
-      ticket({ ref: '#26', title: '三个分配人', assignees: ['alice', 'bob', 'carol'] }),
-    ])
+  it('分配人超过两个时折成 +N，悬停说明列出全部名字', async () => {
+    await renderRows([ticket({ ref: '#26', title: '三个分配人', assignees: [ALICE, BOB, CAROL] })])
 
     openDisplayMenu()
     fireEvent.click(screen.getByTestId('display-assignees'))
 
     const group = within(rowFor('#26')).getByTestId('ticket-assignees')
-    expect(within(group).getByTestId('ticket-assignee').textContent).toBe('alice, bob')
+    expect(
+      within(group)
+        .getAllByTestId('ticket-assignee')
+        .map((item) => item.textContent),
+    ).toEqual(['Alice Zhang', 'bob'])
+    expect(within(group).getAllByTestId('ticket-assignee-avatar')).toHaveLength(2)
     const more = within(group).getByTestId('ticket-assignee-more')
     expect(more.textContent).toBe('+1')
-    expect(more.getAttribute('title')).toContain('alice, bob, carol')
+    expect(more.getAttribute('title')).toContain('Alice Zhang, bob, Carol')
   })
 
   it('没有分配人的行打开开关后不渲染图标或占位', async () => {

@@ -30,9 +30,19 @@ const RECORDED_ISSUES = {
             state: 'OPEN',
             createdAt: '2026-11-12T14:11:22Z',
             updatedAt: '2026-11-12T14:11:38Z',
+            bodyText: '## 目标\n\n在右侧栏显示任务面板。',
+            comments: { totalCount: 3 },
             labels: { nodes: [{ name: 'enhancement' }, { name: 'ready-for-agent' }] },
             author: AUTHOR,
-            assignees: { nodes: [{ login: 'alice' }] },
+            assignees: {
+              nodes: [
+                {
+                  login: 'alice',
+                  name: 'Alice',
+                  avatarUrl: 'https://avatars.githubusercontent.com/u/2?v=4',
+                },
+              ],
+            },
             issueDependenciesSummary: { blockedBy: 0 },
           },
           {
@@ -41,9 +51,13 @@ const RECORDED_ISSUES = {
             state: 'OPEN',
             createdAt: '2026-11-12T14:14:07Z',
             updatedAt: '2026-11-12T14:14:19Z',
+            bodyText: '## 目标\n\n把工单后端扩展到 Gitea。',
+            comments: { totalCount: 1 },
             labels: { nodes: [{ name: 'enhancement' }, { name: 'ready-for-agent' }] },
             author: AUTHOR,
-            assignees: { nodes: [{ login: 'cnzgray' }] },
+            assignees: {
+              nodes: [{ login: 'cnzgray', name: 'Cnzgray', avatarUrl: AUTHOR.avatarUrl }],
+            },
             issueDependenciesSummary: { blockedBy: 1 },
             parent: {
               number: 15,
@@ -56,6 +70,8 @@ const RECORDED_ISSUES = {
             state: 'OPEN',
             createdAt: '2026-11-11T09:00:00Z',
             updatedAt: '2026-11-12T08:00:00Z',
+            bodyText: '刷新后列表停在原来的滚动位置。',
+            comments: { totalCount: 0 },
             labels: { nodes: [{ name: 'bug' }] },
             author: AUTHOR,
             assignees: { nodes: [] },
@@ -112,6 +128,8 @@ export const GH_CHANGES_OUTPUT = JSON.stringify(
               number: 16,
               title: '工单后端新增 Gitea 支持',
               state: 'OPEN',
+              bodyText: '## 目标\n\n把工单后端扩展到 Gitea。',
+              comments: { totalCount: 1 },
               createdAt: '2026-11-12T14:14:07Z',
               updatedAt: '2026-11-14T09:00:00Z',
               labels: { nodes: [{ name: 'enhancement' }, { name: 'ready-for-agent' }] },

@@ -20,8 +20,14 @@ describe('快照身份', () => {
     const withPeople = snapshot({
       viewer: 'cnzgray',
       tickets: [
-        ticket({ number: 1, assignees: ['alice'] }),
-        ticket({ number: 2, assignees: ['cnzgray', 'bob'] }),
+        ticket({ number: 1, assignees: [{ login: 'alice', displayName: null, avatarUrl: null }] }),
+        ticket({
+          number: 2,
+          assignees: [
+            { login: 'cnzgray', displayName: null, avatarUrl: null },
+            { login: 'bob', displayName: null, avatarUrl: null },
+          ],
+        }),
       ],
     })
     const { service } = serviceWith([withPeople])
@@ -29,7 +35,10 @@ describe('快照身份', () => {
     const result = expectOk(await service.handle('snapshot.get', { workspaceRoot: ROOT }))
 
     expect(result.viewer).toBe('cnzgray')
-    expect(result.tickets.map((item) => item.assignees)).toEqual([['alice'], ['cnzgray', 'bob']])
+    expect(result.tickets.map((item) => item.assignees.map((author) => author.login))).toEqual([
+      ['alice'],
+      ['cnzgray', 'bob'],
+    ])
   })
 
   it('全量刷新返回 null 身份时沿用同一仓库上一次已知身份', async () => {

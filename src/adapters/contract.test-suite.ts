@@ -5,6 +5,8 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { EXCERPT_LIMIT } from '../core/excerpt.ts'
+
 import type {
   BlockerResolution,
   HierarchyKind,
@@ -209,7 +211,23 @@ function describeListContract(fixture: TrackerContractFixture): void {
       expect(['open', 'closed']).toContain(ticket.state)
       expect(Array.isArray(ticket.labels)).toBe(true)
       expect(ticket.openBlockers).toBeGreaterThanOrEqual(0)
-      expect(ticket.assignees).toEqual(fixture.expected.assignees[ticket.ref])
+      // 分配人是结构化用户：登录名必须与录制输入一致，条目必须带可用头像地址。
+      expect(ticket.assignees.map((assignee) => assignee.login)).toEqual(
+        fixture.expected.assignees[ticket.ref],
+      )
+      for (const assignee of ticket.assignees) {
+        expect(assignee.login.length).toBeGreaterThan(0)
+        expect(assignee.avatarUrl === null || /^https?:\/\//.test(assignee.avatarUrl)).toBe(true)
+      }
+      // 列表摘要字段是可选增强：要么缺席，要么是合法值。
+      if (ticket.excerpt !== undefined) {
+        expect(ticket.excerpt.length).toBeGreaterThan(0)
+        expect(Array.from(ticket.excerpt).length).toBeLessThanOrEqual(EXCERPT_LIMIT)
+      }
+      if (ticket.commentCount !== undefined) {
+        expect(Number.isInteger(ticket.commentCount)).toBe(true)
+        expect(ticket.commentCount).toBeGreaterThanOrEqual(0)
+      }
     }
   })
 

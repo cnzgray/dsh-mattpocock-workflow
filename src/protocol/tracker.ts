@@ -222,8 +222,8 @@ export interface TicketSnapshot {
   readonly labels: readonly string[]
   /** 创建人；本地 Markdown 没有创建人，为 null。 */
   readonly author: TicketAuthor | null
-  /** 分配人的远端登录名；后端没有分配人概念时为空数组。 */
-  readonly assignees: readonly string[]
+  /** 分配人；后端没有分配人概念时为空数组。列表用它筛选「分配给我」并展示头像。 */
+  readonly assignees: readonly TicketAuthor[]
   /** 该票对应的技能动作；`none` 表示不提供注入入口。判定在 core，界面只展示。 */
   readonly skillAction: TicketSkillAction
   /** 判定依据；界面用它渲染原因徽标和悬停说明。 */
@@ -250,6 +250,13 @@ export interface TicketSnapshot {
    * 找到的引用画父子树。
    */
   readonly parent?: string
+  /**
+   * 正文纯文本摘要，最多 240 个字符；后端给不出正文时省略。
+   * 只用于列表展示，详情仍读 `TicketDetail.body`。
+   */
+  readonly excerpt?: string
+  /** 评论总数；后端给不出时省略，0 表示确实没有评论。 */
+  readonly commentCount?: number
 }
 
 /** 一个工作区的工单快照。 */

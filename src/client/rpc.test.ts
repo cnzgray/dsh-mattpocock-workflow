@@ -49,7 +49,7 @@ const TICKET = {
   skillActionReason: 'ready-for-agent',
   labels: [],
   author: null,
-  assignees: ['alice'],
+  assignees: [{ login: 'alice', displayName: null, avatarUrl: null }],
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
   openBlockers: 0,
@@ -314,9 +314,36 @@ describe('快照 RPC 客户端', () => {
     },
   )
 
-  it('工单缺少 assignees 或不是字符串数组时返回 fetch-failed', async () => {
-    for (const assignees of [undefined, 'alice', ['alice', 7]]) {
+  it('工单缺少 assignees 或不是用户数组时返回 fetch-failed', async () => {
+    for (const assignees of [
+      undefined,
+      'alice',
+      ['alice', 7],
+      [{ login: '' }],
+      [{ login: 'alice', avatarUrl: 7 }],
+    ]) {
       const legacy = { ...SNAPSHOT, tickets: [{ ...TICKET, assignees }] }
+      const client = createPanelClient(
+        builtinZhTranslate,
+        recordingFetch(response({ ok: true, result: legacy })).fetchImpl,
+      )
+
+      await expect(client.get('/repo')).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'fetch-failed' },
+      })
+    }
+  })
+
+  it('工单的摘要或评论数格式不对时返回 fetch-failed', async () => {
+    for (const broken of [
+      { excerpt: '' },
+      { excerpt: 7 },
+      { commentCount: -1 },
+      { commentCount: 1.5 },
+      { commentCount: '3' },
+    ]) {
+      const legacy = { ...SNAPSHOT, tickets: [{ ...TICKET, ...broken }] }
       const client = createPanelClient(
         builtinZhTranslate,
         recordingFetch(response({ ok: true, result: legacy })).fetchImpl,

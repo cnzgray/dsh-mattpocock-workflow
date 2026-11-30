@@ -125,7 +125,7 @@ function sameLogin(left: string, right: string): boolean {
 }
 
 function isAssignedTo(ticket: TicketSnapshot, viewer: string): boolean {
-  return ticket.assignees.some((login) => sameLogin(login, viewer))
+  return ticket.assignees.some((author) => sameLogin(author.login, viewer))
 }
 
 function isCreatedBy(ticket: TicketSnapshot, viewer: string): boolean {

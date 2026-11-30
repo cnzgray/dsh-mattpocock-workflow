@@ -2,8 +2,9 @@
  * 解析 `glab api` 的工单、链接探测与批量阻塞计数输出。输入是录制或真实的
  * JSON 文本，这里不发起任何请求，也不执行任何命令。
  */
-import { readAuthor, type AuthorFields } from '../../core/author.ts'
-import { isRecord } from '../../core/json.ts'
+import { readAuthor, readAuthors, type AuthorFields } from '../../core/author.ts'
+import { plainExcerpt } from '../../core/excerpt.ts'
+import { isRecord, readNonNegativeInteger } from '../../core/json.ts'
 import type { BlockerReference, NativeBlockers } from '../../core/blocked-by.ts'
 import type { Ticket, TicketState } from '../../core/ticket.ts'
 import { readWebUrl } from '../../core/ticket-detail.ts'
@@ -181,6 +182,9 @@ function parseIssue(value: unknown, index: number): ParsedIssue {
   const state = readState(value.state, iid)
   const closedAt = readClosedAt(value.closed_at, iid)
   const url = readWebUrl(value.web_url)
+  const description = typeof value.description === 'string' ? value.description : ''
+  const excerpt = plainExcerpt(stripLeadingBlockedBy(description))
+  const commentCount = readNonNegativeInteger(value.user_notes_count)
 
   return {
     ticket: {
@@ -190,17 +194,24 @@ function parseIssue(value: unknown, index: number): ParsedIssue {
       state,
       labels: readLabels(value.labels),
       author: readAuthor(value.author, AUTHOR_FIELDS),
-      assignees: readAssignees(value.assignees),
+      assignees: readAuthors(value.assignees, AUTHOR_FIELDS),
       createdAt: readString(value.created_at, `第 ${String(iid)} 张票的创建时间`),
       updatedAt: readString(value.updated_at, `第 ${String(iid)} 张票的更新时间`),
       openBlockers: 0,
       blockedBy: [],
       ...(closedAt === undefined ? {} : { closedAt }),
       ...(url === undefined ? {} : { url }),
+      ...(excerpt === undefined ? {} : { excerpt }),
+      ...(commentCount === undefined ? {} : { commentCount }),
     },
-    description: typeof value.description === 'string' ? value.description : '',
+    description,
     hasBlockingIssuesCount: Object.hasOwn(value, 'blocking_issues_count'),
   }
+}
+
+/** 摘要跳过正文开头的 `Blocked by` 元信息行；它已经变成阻塞字段。 */
+function stripLeadingBlockedBy(text: string): string {
+  return text.replace(/^\s*Blocked by:\s*[^\n]*(?:\r?\n|$)/i, '')
 }
 
 function readState(value: unknown, iid: number): TicketState {
@@ -232,24 +243,6 @@ export function parseViewer(output: string): string | null {
   if (!isRecord(payload)) return null
   const username = payload.username
   return typeof username === 'string' && username.length > 0 ? username : null
-}
-
-/**
- * 分配人用户名。字段缺失、不是数组、条目不是对象或用户名为空时跳过该条目；
- * 一次脏数据只按空数组处理，不让整张列表失败。
- * @param value - GitLab issue 的 `assignees`。
- * @returns 用户名数组。
- */
-function readAssignees(value: unknown): readonly string[] {
-  if (!Array.isArray(value)) return []
-
-  const usernames: string[] = []
-  for (const assignee of value) {
-    if (!isRecord(assignee)) continue
-    const username = assignee.username
-    if (typeof username === 'string' && username.length > 0) usernames.push(username)
-  }
-  return usernames
 }
 
 function readIid(value: unknown): number {

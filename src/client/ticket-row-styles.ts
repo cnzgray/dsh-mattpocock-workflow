@@ -143,29 +143,38 @@ export const ROW_AGE_STYLE: CSSProperties = {
   whiteSpace: 'nowrap',
 }
 
-/** 分配人区：小人图标与登录名排成一组，随元信息行换行。 */
+/** 分配人区：头像与名字排成一组，随元信息行换行。 */
 export const ASSIGNEE_GROUP_STYLE: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
-  gap: 4,
+  gap: 6,
   minWidth: 0,
 }
 
-/** 分配人区的前导图标：字段标识，不带文字语义。 */
-export const ASSIGNEE_ICON_STYLE: CSSProperties = {
+/** 单个分配人：头像紧贴名字。 */
+export const ASSIGNEE_PERSON_STYLE: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
-  flex: 'none',
-  color: COLORS.tertiary,
-  lineHeight: '18px',
+  gap: 3,
+  minWidth: 0,
 }
 
-/** 分配人登录名：和详情一样是裸远端用户名，窄侧栏下不截断。 */
+/** 分配人名字：和详情一样是远端用户名，展示名存在时优先；窄侧栏下不截断。 */
 export const ASSIGNEE_NAME_STYLE: CSSProperties = {
   color: COLORS.secondary,
   fontSize: 11,
   lineHeight: '18px',
   whiteSpace: 'nowrap',
+}
+
+/** 列表摘要：标题与元信息下面的一行纯文本，只占一行。 */
+export const TICKET_EXCERPT_STYLE: CSSProperties = {
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  color: COLORS.tertiary,
+  fontSize: 11,
+  lineHeight: '16px',
 }
 
 /** 分配人超过显示上限时的 `+N`，完整名单在悬停说明里。 */

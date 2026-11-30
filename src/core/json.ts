@@ -11,3 +11,14 @@
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
+
+/**
+ * 读取一个非负整数；缺失、非数字、小数或负数时为 undefined。
+ * 各后端把「计数」字段的容错口径统一在这里，避免各写一份。
+ * @param value - 任意 JSON 值。
+ * @returns 非负整数，或 undefined。
+ */
+export function readNonNegativeInteger(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) return undefined
+  return value
+}

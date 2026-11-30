@@ -222,6 +222,8 @@ export function toTicketSnapshot(
     ...(ticket.url === undefined ? {} : { url: ticket.url }),
     ...(ticket.blockedBy === undefined ? {} : { blockedBy: ticket.blockedBy }),
     ...(ticket.parent === undefined ? {} : { parent: ticket.parent }),
+    ...(ticket.excerpt === undefined ? {} : { excerpt: ticket.excerpt }),
+    ...(ticket.commentCount === undefined ? {} : { commentCount: ticket.commentCount }),
   }
 }
 

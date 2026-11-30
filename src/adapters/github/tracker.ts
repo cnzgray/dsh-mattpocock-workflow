@@ -38,14 +38,16 @@ const DEFAULT_CHANGES_PAGE_LIMIT = 5
 const ISSUE_NODES = `nodes {
         number
         title
+        bodyText
         url
         state
         createdAt
         updatedAt
         closedAt
+        comments { totalCount }
         labels(first: 50) { nodes { name } }
         author { login avatarUrl ... on User { name } }
-        assignees(first: 10) { nodes { login } }
+        assignees(first: 10) { nodes { login avatarUrl ... on User { name } } }
         issueDependenciesSummary { blockedBy }
         parent { number repository { nameWithOwner } }
       }`

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { TicketSnapshot } from '../protocol/tracker.ts'
+import type { TicketAuthor, TicketSnapshot } from '../protocol/tracker.ts'
 import {
   countMyTickets,
   countTickets,
@@ -10,7 +10,7 @@ import {
   sortTickets,
 } from './ticket-view.ts'
 
-function author(login: string): TicketSnapshot['author'] {
+function author(login: string): TicketAuthor {
   return { login, displayName: null, avatarUrl: null }
 }
 
@@ -109,14 +109,14 @@ describe('人员筛选', () => {
       number: 1,
       title: '分配给我',
       status: 'ready',
-      assignees: [ALICE],
+      assignees: [author(ALICE)],
       author: author('bob'),
     }),
     ticket({
       number: 2,
       title: '我创建的',
       status: 'blocked',
-      assignees: ['bob'],
+      assignees: [author('bob')],
       author: author('ALICE'),
     }),
     ticket({
@@ -124,7 +124,7 @@ describe('人员筛选', () => {
       title: '两者都是',
       status: 'closed',
       state: 'closed',
-      assignees: [ALICE, 'bob'],
+      assignees: [author(ALICE), author('bob')],
       author: author(ALICE),
     }),
     ticket({ number: 4, title: '都与我无关', assignees: [], author: null }),

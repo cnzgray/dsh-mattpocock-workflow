@@ -9,28 +9,39 @@ import { authorName, authorTitle } from './author-text.ts'
 import { useI18n } from './i18n.tsx'
 import { AVATAR_COLORS, AVATAR_FALLBACK_STYLE, AVATAR_STYLE } from './ticket-row-styles.ts'
 
+/** 头像在行内的角色：只进无障碍文本与悬浮说明，不改变外观。 */
+export type AvatarRole = 'creator' | 'assignee'
+
 /** 头像组件依赖。 */
 export interface TicketAvatarProps {
   readonly author: TicketAuthor
+  /** 这个头像代表什么；省略按创建人处理。 */
+  readonly role?: AvatarRole | undefined
+  /** 外部测试标识；省略时用创建人头像的标识。 */
+  readonly testId?: string | undefined
 }
 
 /**
- * 渲染创建人头像。
- * @param props - 创建人。
+ * 渲染用户头像。
+ * @param props - 用户、角色与测试标识。
  * @returns 圆形头像图片或首字母色块。
  */
 export function TicketAvatar(props: TicketAvatarProps): React.ReactElement {
   const { t } = useI18n()
   const [failedSrc, setFailedSrc] = React.useState<string | null>(null)
   const { author } = props
-  const label = t('ticket.avatar.label', { name: authorName(author) })
+  const testId = props.testId ?? 'ticket-avatar'
+  const label =
+    props.role === 'assignee'
+      ? t('ticket.avatar.assigneeLabel', { name: authorName(author) })
+      : t('ticket.avatar.label', { name: authorName(author) })
   const hint = authorTitle(author, t)
   const src = usableAvatarUrl(author.avatarUrl)
 
   if (src !== null && src !== failedSrc) {
     return (
       <img
-        data-testid="ticket-avatar"
+        data-testid={testId}
         src={src}
         alt={label}
         aria-label={label}
@@ -45,7 +56,7 @@ export function TicketAvatar(props: TicketAvatarProps): React.ReactElement {
 
   return (
     <span
-      data-testid="ticket-avatar"
+      data-testid={testId}
       role="img"
       aria-label={label}
       title={hint}

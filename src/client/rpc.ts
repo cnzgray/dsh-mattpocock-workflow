@@ -24,6 +24,7 @@ import {
   type SnapshotRefreshResult,
   TICKET_DELETE_CONFIRMATION,
   type TicketAttachment,
+  type TicketAuthor,
   type TicketDeleteResult,
   type TicketDetail,
   type TicketOptions,
@@ -259,7 +260,7 @@ function isSnapshotRefreshResultPayload(value: unknown): value is SnapshotRefres
       typeof value.version === 'number' &&
       typeof value.fetchedAt === 'number' &&
       Array.isArray(value.tickets) &&
-      value.tickets.every(hasTicketFilterFields) &&
+      value.tickets.every(hasTicketSnapshotFields) &&
       isStringArray(value.removed) &&
       typeof value.metrics === 'object' &&
       value.metrics !== null &&
@@ -303,7 +304,7 @@ function isWorkspaceSnapshot(value: unknown): value is WorkspaceSnapshot {
     return false
   }
   if (!('tickets' in value) || !Array.isArray(value.tickets)) return false
-  if (!value.tickets.every(hasTicketFilterFields)) return false
+  if (!value.tickets.every(hasTicketSnapshotFields)) return false
   if (!('metrics' in value) || typeof value.metrics !== 'object' || value.metrics === null) {
     return false
   }
@@ -339,14 +340,38 @@ function isSnapshotCacheInfo(value: unknown): value is SnapshotCacheInfo {
 }
 
 /**
- * 列表筛选依赖的每票字段：技能动作与分配人。
- * 缺任一字段都按整份响应格式不对处理，避免宿主与界面版本错配时静默显示错误的「我的工单」。
+ * 列表筛选与展示依赖的每票字段：技能动作、分配人、正文摘要与评论数。
+ * 缺任一字段或类型不对都按整份响应格式不对处理，避免宿主与界面版本错配时
+ * 静默显示错误的「我的工单」或坏掉的头像。
  */
-function hasTicketFilterFields(value: unknown): boolean {
+function hasTicketSnapshotFields(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false
   if (!('skillAction' in value) || !isSkillAction(value.skillAction)) return false
   if (!('skillActionReason' in value) || !isActionReason(value.skillActionReason)) return false
-  return 'assignees' in value && isStringArray(value.assignees)
+  if (!('assignees' in value)) return false
+  if (!Array.isArray(value.assignees) || !value.assignees.every(isTicketAuthor)) return false
+  if ('excerpt' in value && (typeof value.excerpt !== 'string' || value.excerpt.length === 0)) {
+    return false
+  }
+  return (
+    !('commentCount' in value) ||
+    (typeof value.commentCount === 'number' &&
+      Number.isInteger(value.commentCount) &&
+      value.commentCount >= 0)
+  )
+}
+
+/** 分配人与创建人共用一份形状：登录名必填，展示名与头像可以为 null。 */
+function isTicketAuthor(value: unknown): value is TicketAuthor {
+  if (typeof value !== 'object' || value === null) return false
+  const author = value as Record<string, unknown>
+  if (typeof author.login !== 'string' || author.login.length === 0) return false
+  for (const key of ['displayName', 'avatarUrl'] as const) {
+    if (!(key in author)) return false
+    const field = author[key]
+    if (field !== null && typeof field !== 'string') return false
+  }
+  return true
 }
 
 function isStringArray(value: unknown): value is readonly string[] {

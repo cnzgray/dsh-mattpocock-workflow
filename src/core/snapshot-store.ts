@@ -19,8 +19,10 @@ import type { HierarchyKind, Ticket, TicketAuthor, TicketState } from './ticket.
  *    读侧零计算，旧缓存作废后重拉一次补齐。
  * 6：阻塞引用区分同仓库与跨仓库（`owner/repo#n`）；旧缓存把跨仓库依赖压成裸编号，
  *    会和本地同号票混淆，作废后重拉一次。
+ * 7：工单带正文摘要、评论数与带头像的分配人；旧缓存只有登录名、没有摘要，
+ *    作废后重拉一次补齐列表展示所需的字段。
  */
-export const SNAPSHOT_STORE_VERSION = 6
+export const SNAPSHOT_STORE_VERSION = 7
 
 /** 缓存文件里存的后端类型。 */
 const BACKENDS: readonly BackendKind[] = ['github', 'gitlab', 'gitea', 'markdown']
@@ -251,11 +253,24 @@ function readTicket(value: unknown): Ticket | undefined {
   const labels = readStringArray(value.labels)
   if (labels === undefined) return undefined
 
-  const assignees = readStringArray(value.assignees)
+  const assignees = readAuthorArray(value.assignees)
   if (assignees === undefined) return undefined
 
   const author = readAuthor(value.author)
   if (author === undefined) return undefined
+
+  const excerpt = value.excerpt
+  if (excerpt !== undefined && (typeof excerpt !== 'string' || excerpt.length === 0)) {
+    return undefined
+  }
+
+  const commentCount = value.commentCount
+  if (
+    commentCount !== undefined &&
+    (typeof commentCount !== 'number' || !Number.isInteger(commentCount) || commentCount < 0)
+  ) {
+    return undefined
+  }
 
   const closedAt = value.closedAt
   if (closedAt !== undefined && typeof closedAt !== 'string') return undefined
@@ -289,6 +304,8 @@ function readTicket(value: unknown): Ticket | undefined {
     ...(url === undefined ? {} : { url }),
     ...(blockedBy === undefined ? {} : { blockedBy }),
     ...(typeof parent === 'string' ? { parent } : {}),
+    ...(excerpt === undefined ? {} : { excerpt }),
+    ...(commentCount === undefined ? {} : { commentCount }),
   }
 }
 
@@ -352,6 +369,18 @@ function readAuthor(value: unknown): TicketAuthor | null | undefined {
     displayName: displayName ?? null,
     avatarUrl: avatarUrl ?? null,
   }
+}
+
+/** 校验远端用户数组；每一项都必须能读出非空登录名。 */
+function readAuthorArray(value: unknown): readonly TicketAuthor[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const authors: TicketAuthor[] = []
+  for (const entry of value) {
+    const author = readAuthor(entry)
+    if (author === null || author === undefined) return undefined
+    authors.push(author)
+  }
+  return authors
 }
 
 /** 校验工单状态。 */

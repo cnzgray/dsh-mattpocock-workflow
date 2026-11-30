@@ -281,6 +281,8 @@ describe('GitHub 工单增量', () => {
     const changes = await tracker.fetchChanges?.('/workspace', since)
 
     expect(changes?.tickets.map((ticket) => ticket.ref)).toEqual(['#16'])
+    expect(changes?.tickets[0]?.excerpt).toBe('目标 把工单后端扩展到 Gitea。')
+    expect(changes?.tickets[0]?.commentCount).toBe(1)
     expect(changes?.hierarchy).toBe('native')
     expect(changes?.truncated).toBe(false)
     // 权威总数来自无时间窗的查询，不是窗口内响应自己的计数。

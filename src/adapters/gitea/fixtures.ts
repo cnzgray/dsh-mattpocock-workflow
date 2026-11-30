@@ -77,6 +77,7 @@ export function giteaIssue(overrides: {
   readonly pullRequest?: boolean
   readonly user?: Record<string, unknown> | null
   readonly assignees?: readonly string[]
+  readonly comments?: number
 }): Record<string, unknown> {
   const issue: Record<string, unknown> = {
     id: overrides.number,
@@ -94,6 +95,7 @@ export function giteaIssue(overrides: {
         ? { login: 'cnzgray', full_name: 'Cnzgray', avatar_url: '/avatars/1' }
         : overrides.user,
     body: overrides.body ?? '',
+    comments: overrides.comments,
     created_at: overrides.createdAt ?? '2026-11-12T14:11:22Z',
     updated_at: overrides.updatedAt ?? '2026-11-12T14:11:38Z',
     closed_at: overrides.closedAt ?? null,
@@ -110,6 +112,8 @@ export const GITEA_ISSUES = [
     title: '右侧栏任务面板 MVP',
     labels: ['enhancement', 'ready-for-agent'],
     assignees: ['alice'],
+    body: '## 目标\n\n在 Gitea 仓库里查看面板。',
+    comments: 4,
     createdAt: '2026-11-12T14:11:22Z',
     updatedAt: '2026-11-21T14:11:38Z',
   }),
@@ -119,6 +123,7 @@ export const GITEA_ISSUES = [
     labels: ['enhancement', 'ready-for-agent'],
     assignees: ['cnzgray'],
     body: 'Part of #15\n\n## 目标\n\n在 Gitea 仓库里读取工单。',
+    comments: 2,
     createdAt: '2026-11-12T14:14:07Z',
     updatedAt: '2026-11-20T09:15:00Z',
   }),

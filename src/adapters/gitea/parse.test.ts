@@ -60,13 +60,14 @@ describe('Gitea 工单解析', () => {
           updatedAt: '2026-11-21T14:11:38Z',
           openBlockers: 0,
           blockedBy: [],
+          excerpt: '目标',
         },
         body: '# 目标\n',
       },
     ])
   })
 
-  it('把 assignees[].login 映射成登录名数组，脏条目跳过', () => {
+  it('把 assignees[].login 映射成用户，脏条目跳过', () => {
     const parsed = parseIssuesPage(
       JSON.stringify([
         giteaIssue({
@@ -77,7 +78,36 @@ describe('Gitea 工单解析', () => {
       ]),
     )
 
-    expect(parsed[0]?.ticket.assignees).toEqual(['alice', 'bob'])
+    expect(parsed[0]?.ticket.assignees).toEqual([
+      { login: 'alice', displayName: 'alice', avatarUrl: null },
+      { login: 'bob', displayName: 'bob', avatarUrl: null },
+    ])
+  })
+
+  it('摘要跳过 Part of 与 Blocked by 元信息行，评论数缺失时省略', () => {
+    const parsed = parseIssuesPage(
+      JSON.stringify([
+        giteaIssue({
+          number: 16,
+          title: '正文与评论',
+          body: 'Part of #15\n\nBlocked by: #9\n\n## 目标\n\n在 Gitea 仓库里读取工单。',
+        }),
+      ]),
+    )
+
+    expect(parsed[0]?.ticket.excerpt).toBe('目标 在 Gitea 仓库里读取工单。')
+    expect(parsed[0]?.ticket.commentCount).toBeUndefined()
+  })
+
+  it('读评论总数，0 表示确实没有评论', () => {
+    const parsed = parseIssuesPage(
+      JSON.stringify([
+        giteaIssue({ number: 15, title: '有评论', comments: 4 }),
+        giteaIssue({ number: 16, title: '没评论', comments: 0 }),
+      ]),
+    )
+
+    expect(parsed.map((item) => item.ticket.commentCount)).toEqual([4, 0])
   })
 
   it('缺 assignees 时按空数组处理', () => {

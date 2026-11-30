@@ -46,7 +46,7 @@ const TICKETS: readonly TicketSnapshot[] = [
     skillActionReason: 'ready-for-agent',
     labels: [],
     author: ALICE,
-    assignees: [VIEWER],
+    assignees: [OWNER],
     createdAt: '2026-11-01T00:00:00Z',
     updatedAt: '2026-11-05T00:00:00Z',
     openBlockers: 0,

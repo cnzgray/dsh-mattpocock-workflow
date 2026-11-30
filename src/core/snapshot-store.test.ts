@@ -31,7 +31,7 @@ function entry(overrides: Partial<SnapshotStoreEntry> = {}): SnapshotStoreEntry 
         state: 'open',
         labels: ['ready-for-agent'],
         author: { login: 'cnzgray', displayName: null, avatarUrl: null },
-        assignees: ['alice'],
+        assignees: [{ login: 'alice', displayName: null, avatarUrl: null }],
         createdAt: '2026-01-01T00:00:00Z',
         updatedAt: '2026-01-01T00:00:00Z',
         openBlockers: 0,
@@ -116,17 +116,56 @@ describe('本地快照库条目', () => {
     expect(parseSnapshotStoreEntry(serializeSnapshotStoreEntry(original))).toEqual(original)
   })
 
+  it('正文摘要、评论数与带头像的分配人随条目一起存取', () => {
+    const base = entry()
+    const ticket = base.tickets[0]
+    if (ticket === undefined) throw new Error('缺少工单')
+    const original = entry({
+      tickets: [
+        {
+          ...ticket,
+          assignees: [
+            { login: 'alice', displayName: 'Alice', avatarUrl: 'https://example.com/a.png' },
+          ],
+          excerpt: '第一段正文。',
+          commentCount: 0,
+        },
+      ],
+    })
+
+    expect(parseSnapshotStoreEntry(serializeSnapshotStoreEntry(original))).toEqual(original)
+  })
+
+  it('摘要为空串或评论数不是非负整数时整份作废', () => {
+    const base = entry()
+    const ticket = base.tickets[0]
+    if (ticket === undefined) throw new Error('缺少工单')
+
+    for (const broken of [
+      { ...ticket, excerpt: '' },
+      { ...ticket, commentCount: -1 },
+      { ...ticket, commentCount: 1.5 },
+    ]) {
+      expect(
+        parseSnapshotStoreEntry(JSON.stringify({ ...base, tickets: [broken] })),
+      ).toBeUndefined()
+    }
+  })
+
   it('当前用户类型不对时整份作废', () => {
     const raw = JSON.stringify({ ...entry(), viewer: 7 })
 
     expect(parseSnapshotStoreEntry(raw)).toBeUndefined()
   })
 
-  it('分配人不是字符串数组时整份作废', () => {
+  it('分配人不是用户数组时整份作废', () => {
     const base = entry()
     const ticket = base.tickets[0]
     if (ticket === undefined) throw new Error('缺少工单')
-    const raw = JSON.stringify({ ...base, tickets: [{ ...ticket, assignees: ['alice', 7] }] })
+    const raw = JSON.stringify({
+      ...base,
+      tickets: [{ ...ticket, assignees: [{ login: 'alice' }, 7] }],
+    })
 
     expect(parseSnapshotStoreEntry(raw)).toBeUndefined()
   })

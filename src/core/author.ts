@@ -16,6 +16,19 @@ export interface AuthorFields {
 }
 
 /**
+ * 从后端返回的用户对象里读一个登录名字段。
+ * 登录名去首尾空白；字段缺失、不是字符串或为空时返回 null。
+ * 各后端的字段名不同（`login` / `username`），规则只在这里实现一次。
+ * @param value - 后端返回的用户对象。
+ * @param field - 登录名字段名。
+ * @returns 非空登录名，或 null。
+ */
+function readLogin(value: unknown, field: string): string | null {
+  if (!isRecord(value)) return null
+  return readText(value[field])
+}
+
+/**
  * 从后端返回的用户对象里读创建人。
  * @param value - 后端返回的用户对象。
  * @param fields - 该后端使用的字段名。
@@ -29,7 +42,7 @@ export function readAuthor(
 ): TicketAuthor | null {
   if (!isRecord(value)) return null
 
-  const login = readText(value[fields.login])
+  const login = readLogin(value, fields.login)
   if (login === null) return null
 
   return {
@@ -37,6 +50,28 @@ export function readAuthor(
     displayName: readText(value[fields.displayName]),
     avatarUrl: normalizeAvatarUrl(value[fields.avatarUrl], avatarBaseUrl),
   }
+}
+
+/**
+ * 从后端返回的用户数组里读出远端用户，跳过识别不出来的元素。
+ * 分配人与创建人共用同一套字段名与降级规则。
+ * @param value - 后端返回的用户数组。
+ * @param fields - 该后端使用的字段名。
+ * @param avatarBaseUrl - 头像地址是实例内相对路径时用来补全的基准地址。
+ * @returns 远端用户，保持输入顺序。
+ */
+export function readAuthors(
+  value: unknown,
+  fields: AuthorFields,
+  avatarBaseUrl?: string,
+): readonly TicketAuthor[] {
+  if (!Array.isArray(value)) return []
+  const authors: TicketAuthor[] = []
+  for (const entry of value) {
+    const author = readAuthor(entry, fields, avatarBaseUrl)
+    if (author !== null) authors.push(author)
+  }
+  return authors
 }
 
 /**

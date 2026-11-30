@@ -25,6 +25,7 @@ describe('GitLab 工单解析', () => {
             avatar_url: 'https://gitlab.com/uploads/-/system/user/avatar/1/avatar.png',
           },
           description: '# 目标\n',
+          user_notes_count: 4,
           created_at: '2026-11-12T14:11:22Z',
           updated_at: '2026-11-21T14:11:38Z',
         },
@@ -48,13 +49,15 @@ describe('GitLab 工单解析', () => {
         updatedAt: '2026-11-21T14:11:38Z',
         openBlockers: 0,
         blockedBy: [],
+        excerpt: '目标',
+        commentCount: 4,
       },
       description: '# 目标\n',
       hasBlockingIssuesCount: false,
     })
   })
 
-  it('把 assignees[].username 映射成登录名数组，脏条目跳过', () => {
+  it('把 assignees[].username 映射成用户，脏条目跳过', () => {
     const parsed = parseIssuesPage(
       JSON.stringify([
         {
@@ -68,7 +71,27 @@ describe('GitLab 工单解析', () => {
       ]),
     )
 
-    expect(parsed[0]?.ticket.assignees).toEqual(['alice'])
+    expect(parsed[0]?.ticket.assignees).toEqual([
+      { login: 'alice', displayName: null, avatarUrl: null },
+    ])
+  })
+
+  it('摘要跳过正文开头的 Blocked by 行，评论数缺失时省略', () => {
+    const parsed = parseIssuesPage(
+      JSON.stringify([
+        {
+          iid: 15,
+          title: '正文与评论',
+          state: 'opened',
+          description: 'Blocked by: #7\n\n## 目标\n\n在 GitLab 仓库里读取工单。',
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+        },
+      ]),
+    )
+
+    expect(parsed[0]?.ticket.excerpt).toBe('目标 在 GitLab 仓库里读取工单。')
+    expect(parsed[0]?.ticket.commentCount).toBeUndefined()
   })
 
   it('缺 assignees 时按空数组处理', () => {

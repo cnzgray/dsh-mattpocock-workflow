@@ -20,6 +20,7 @@ export function gitlabIssue(overrides: {
   readonly closedAt?: string
   readonly author?: Record<string, unknown> | null
   readonly assignees?: readonly string[]
+  readonly userNotesCount?: number
 }): Record<string, unknown> {
   return {
     iid: overrides.iid,
@@ -27,6 +28,7 @@ export function gitlabIssue(overrides: {
     state: overrides.state ?? 'opened',
     labels: overrides.labels ?? [],
     description: overrides.description ?? '',
+    user_notes_count: overrides.userNotesCount,
     assignees: (overrides.assignees ?? []).map((username) => ({ username, name: username })),
     author:
       overrides.author === undefined
@@ -53,6 +55,7 @@ export const GITLAB_ISSUES = [
     title: '右侧栏任务面板 MVP',
     labels: ['enhancement', 'ready-for-agent'],
     assignees: ['alice'],
+    userNotesCount: 3,
     createdAt: '2026-11-12T14:11:22Z',
     updatedAt: '2026-11-21T14:11:38Z',
   }),
@@ -62,6 +65,7 @@ export const GITLAB_ISSUES = [
     labels: ['enhancement', 'ready-for-agent'],
     assignees: ['cnzgray'],
     description: '## 目标\n\n在 GitLab 仓库里读取工单。',
+    userNotesCount: 2,
     createdAt: '2026-11-12T14:14:07Z',
     updatedAt: '2026-11-20T09:15:00Z',
   }),
@@ -70,6 +74,7 @@ export const GITLAB_ISSUES = [
     title: '整理术语表',
     state: 'closed',
     labels: ['needs-triage'],
+    userNotesCount: 0,
     createdAt: '2026-11-10T09:00:00Z',
     updatedAt: '2026-11-11T09:30:00Z',
     closedAt: '2026-11-11T10:00:00Z',
