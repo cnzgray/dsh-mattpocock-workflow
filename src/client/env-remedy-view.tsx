@@ -10,7 +10,9 @@ import {
   ENV_DETAIL_STYLE,
   ENV_REMEDY_ACTIONS_STYLE,
   ENV_REMEDY_COMMAND_WRAP_STYLE,
+  ENV_REMEDY_FAILURE_STYLE,
   ENV_REMEDY_LINK_STYLE,
+  ENV_REMEDY_MANUAL_COPY_STYLE,
   ENV_REMEDY_NOTICE_STYLE,
   ENV_REMEDY_STYLE,
   ENV_SKIP_STYLE,
@@ -175,7 +177,8 @@ function CopyButton(props: {
   const [state, setState] = React.useState<'idle' | 'copied' | 'failed'>('idle')
 
   React.useEffect(() => {
-    if (state === 'idle') return undefined
+    // 成功提示短暂显示；失败状态保留，手动复制框留给用户自己选。
+    if (state !== 'copied') return undefined
     const timer = window.setTimeout(() => {
       setState('idle')
     }, 1500)
@@ -199,11 +202,50 @@ function CopyButton(props: {
         {state === 'copied' ? t('common.copied') : props.label}
       </button>
       {state === 'failed' ? (
-        <span role="status" data-testid={`${props.testId}-failed`} style={ENV_REMEDY_NOTICE_STYLE}>
-          {t('env.remedy.copyFailed', { noun: props.noun })}
-        </span>
+        <div style={ENV_REMEDY_FAILURE_STYLE}>
+          <span
+            role="status"
+            data-testid={`${props.testId}-failed`}
+            style={ENV_REMEDY_NOTICE_STYLE}
+          >
+            {t('env.remedy.copyFailed', { noun: props.noun })}
+          </span>
+          <ManualCopyField text={props.text} noun={props.noun} testId={`${props.testId}-manual`} />
+        </div>
       ) : null}
     </div>
+  )
+}
+
+/** 手动复制框：只读，挂载与聚焦时全选，用户按一次 ⌘C 就能复制。 */
+function ManualCopyField(props: {
+  readonly text: string
+  readonly noun: string
+  readonly testId: string
+}): React.ReactElement {
+  const { t } = useI18n()
+  const field = React.useRef<HTMLTextAreaElement>(null)
+
+  React.useEffect(() => {
+    const node = field.current
+    if (node === null) return
+    node.focus()
+    node.select()
+  }, [])
+
+  return (
+    <textarea
+      ref={field}
+      data-testid={props.testId}
+      readOnly
+      spellCheck={false}
+      value={props.text}
+      aria-label={t('env.remedy.manualCopyAria', { noun: props.noun })}
+      onFocus={(event) => {
+        event.currentTarget.select()
+      }}
+      style={ENV_REMEDY_MANUAL_COPY_STYLE}
+    />
   )
 }
 

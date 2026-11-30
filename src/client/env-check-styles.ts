@@ -150,6 +150,32 @@ export const ENV_REMEDY_NOTICE_STYLE: CSSProperties = {
   fontSize: 12,
 }
 
+/** 失败状态与手动复制框：占满一行，说明在上、输入框在下。 */
+export const ENV_REMEDY_FAILURE_STYLE: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'stretch',
+  gap: 6,
+  width: '100%',
+}
+
+/** 手动复制框：只读、等宽、保留原文；挂载后由组件全选。 */
+export const ENV_REMEDY_MANUAL_COPY_STYLE: CSSProperties = {
+  boxSizing: 'border-box',
+  width: '100%',
+  minHeight: '3.5em',
+  padding: '6px 8px',
+  border: `1px solid ${COLORS.borderStrong}`,
+  borderRadius: 6,
+  background: COLORS.surface,
+  color: COLORS.text,
+  fontFamily: 'inherit',
+  fontSize: 12,
+  lineHeight: 1.5,
+  resize: 'vertical',
+  userSelect: 'text',
+}
+
 /** 三种状态的颜色：通过用成功色，失败用错误色，跳过用弱化色。 */
 export const ENV_STATUS_COLORS: Record<EnvCheckStatus, string> = {
   pass: COLORS.success,

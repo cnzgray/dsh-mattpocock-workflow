@@ -34,7 +34,8 @@ export const MY_FILTER_CHIP_STYLE: CSSProperties = {
   color: COLORS.secondary,
   background: 'transparent',
   cursor: 'pointer',
-  font: 'inherit',
+  // 只继承字体家族：font 简写会把选中态的 fontWeight 一起重置。
+  fontFamily: 'inherit',
   fontSize: 12,
   lineHeight: '20px',
   whiteSpace: 'nowrap',

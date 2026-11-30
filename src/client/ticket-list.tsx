@@ -32,6 +32,7 @@ import {
   ASSIGNEE_ICON_STYLE,
   ASSIGNEE_MORE_STYLE,
   ASSIGNEE_NAME_STYLE,
+  AUTHOR_GROUP_STYLE,
   AUTHOR_NAME_STYLE,
   CARD_CONTENT_STYLE,
   CARD_META_STYLE,
@@ -323,7 +324,7 @@ function AssigneeMeta(props: { readonly assignees: readonly string[] }): React.R
   )
 }
 
-/** 创建人：头像与用户名；时间区独立，没有创建人的行也能显示更新时间。 */
+/** 创建人：头像与用户名锁成一组；时间区独立，没有创建人的行也能显示更新时间。 */
 function AuthorMeta(props: { readonly author: TicketAuthor }): React.ReactElement {
   const { t } = useI18n()
   const { author } = props
@@ -331,12 +332,12 @@ function AuthorMeta(props: { readonly author: TicketAuthor }): React.ReactElemen
   const full = authorTitle(author, t)
 
   return (
-    <>
+    <span data-testid="ticket-author-group" style={AUTHOR_GROUP_STYLE}>
       <TicketAvatar author={author} />
       <span data-testid="ticket-author" title={full} style={AUTHOR_NAME_STYLE}>
         {name}
       </span>
-    </>
+    </span>
   )
 }
 

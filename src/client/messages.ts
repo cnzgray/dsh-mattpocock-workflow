@@ -281,6 +281,7 @@ export const zh = {
   'env.remedy.noSession': '当前没有可用会话，无法填入输入框；可以复制提示词。',
   'env.remedy.fillFailed': '填入失败：当前会话不可用。',
   'env.remedy.copyFailed': '复制失败，请手动选择{noun}。',
+  'env.remedy.manualCopyAria': '手动复制{noun}',
 
   'capability.category.host': '宿主服务',
   'capability.category.ui': '界面扩展点',
@@ -838,6 +839,7 @@ export const en: Record<MessageKey, string> = {
   'env.remedy.noSession': 'No usable session; cannot fill the input. You can copy the prompt.',
   'env.remedy.fillFailed': 'Fill failed: the current session is unavailable.',
   'env.remedy.copyFailed': 'Copy failed; select the {noun} manually.',
+  'env.remedy.manualCopyAria': 'Manually copy the {noun}',
 
   'capability.category.host': 'Host service',
   'capability.category.ui': 'UI extension',

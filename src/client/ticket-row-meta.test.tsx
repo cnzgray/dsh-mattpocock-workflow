@@ -187,6 +187,10 @@ describe('工单行的创建人', () => {
     expect(within(row).getByTestId('ticket-author').textContent).toBe('Alice Zhang')
     expect(within(row).getByTestId('ticket-author').getAttribute('title')).toContain('alice')
 
+    const group = within(row).getByTestId('ticket-author-group')
+    expect(group.contains(avatar)).toBe(true)
+    expect(group.contains(within(row).getByTestId('ticket-author'))).toBe(true)
+
     const age = within(row).getByTestId('ticket-age')
     expect(age.textContent).toBe('2 小时前')
     expect(age.getAttribute('title')).toContain('2026-11-12T13:00:00Z')
@@ -534,5 +538,13 @@ describe('工单行的可选字段', () => {
     fireEvent.pointerDown(document.body)
 
     expect(screen.queryByTestId('display-updated')).toBeNull()
+  })
+})
+
+describe('列表滚动区', () => {
+  it('自身是定位上下文，绝对定位浮层不会把页面撑高', async () => {
+    await renderRows()
+
+    expect(getComputedStyle(screen.getByTestId('ticket-scroll')).position).toBe('relative')
   })
 })

@@ -118,6 +118,13 @@ describe('翻译运行时', () => {
     }
   })
 
+  it('每条中英文案都非空，英文不会挖空界面', () => {
+    for (const key of Object.keys(zh) as (keyof typeof zh)[]) {
+      expect(zh[key].trim().length, key).toBeGreaterThan(0)
+      expect(en[key].trim().length, key).toBeGreaterThan(0)
+    }
+  })
+
   it('只把具备四个动作的对象识别为 locale 服务', () => {
     const fake = createFakeLocaleService()
     expect(readLocaleService(fake.service)).toBe(fake.service)

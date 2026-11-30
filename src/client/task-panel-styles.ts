@@ -194,7 +194,8 @@ export const CHIP_STYLE: CSSProperties = {
   color: COLORS.secondary,
   padding: '2px 10px',
   cursor: 'pointer',
-  font: 'inherit',
+  // 只继承字体家族：font 简写会把选中态的 fontWeight 一起重置。
+  fontFamily: 'inherit',
   fontSize: 12,
   lineHeight: '20px',
   whiteSpace: 'nowrap',
@@ -342,8 +343,13 @@ export const EMPTY_STYLE: CSSProperties = {
   color: COLORS.secondary,
 }
 
-/** 卡片列表：卡片间距收紧到 6px，窄侧栏里一屏能多放几张。 */
+/**
+ * 卡片列表：卡片间距收紧到 6px，窄侧栏里一屏能多放几张。
+ * 自身是定位上下文：卡片内绝对定位的浮层即使脱离卡片内容层，也被它的溢出裁剪截住，
+ * 不会把整页撑高、多出第二条滚动条。
+ */
 export const LIST_STYLE: CSSProperties = {
+  position: 'relative',
   display: 'flex',
   flexDirection: 'column',
   gap: 6,

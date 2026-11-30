@@ -23,8 +23,11 @@ export const DETAIL_ROOT_STYLE: CSSProperties = {
 export const DETAIL_HEADER_STYLE: CSSProperties = {
   position: 'relative',
   display: 'flex',
+  // 窄侧栏里放不下全部动作时折到下一行；不折行会把整页撑宽，出现页面级横向滚动条。
+  flexWrap: 'wrap',
   alignItems: 'center',
-  gap: 6,
+  columnGap: 6,
+  rowGap: 4,
   minWidth: 0,
   padding: '6px 8px 6px 6px',
   borderBottom: `1px solid ${COLORS.border}`,
@@ -71,7 +74,9 @@ export const DETAIL_REF_LINK_STYLE: CSSProperties = {
   textUnderlineOffset: 2,
 }
 
+/** 详情滚动区；自身是定位上下文，绝对定位的读屏提示区不能撑出滚动区。 */
 export const DETAIL_SCROLL_STYLE: CSSProperties = {
+  position: 'relative',
   display: 'flex',
   flexDirection: 'column',
   gap: 14,

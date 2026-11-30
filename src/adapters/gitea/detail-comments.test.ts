@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { CommandRunner, Tracker } from '../../core/ticket.ts'
+import { TrackerError } from '../../core/tracker-error.ts'
 import {
   GITEA_COMMENTS,
   GITEA_REMOTES_OUTPUT,
@@ -49,11 +50,11 @@ function commentBodies(count: number): Record<string, unknown>[] {
 
 /**
  * 评论接口的假后端：`page(n)` 决定第 n 页内容；`total` 缺省时取本页条数，
- * 传 `null` 模拟响应不带总数。
+ * 传 `null` 模拟响应不带总数；`pageSize` 缺省为 2。
  */
 function commentsRunner(
   page: (index: number) => readonly Record<string, unknown>[],
-  options: { readonly total?: number | null } = {},
+  options: { readonly total?: number | null; readonly pageSize?: number } = {},
 ): { readonly tracker: Tracker; readonly commentCalls: () => number } {
   let calls = 0
   const runner: CommandRunner = (command, args) => {
@@ -67,7 +68,11 @@ function commentsRunner(
     return Promise.resolve(total === null ? apiCall(comments) : apiCall(comments, total))
   }
   return {
-    tracker: createGiteaTracker({ run: runner, now: () => NOW, pageSize: 2 }),
+    tracker: createGiteaTracker({
+      run: runner,
+      now: () => NOW,
+      pageSize: options.pageSize ?? 2,
+    }),
     commentCalls: () => calls,
   }
 }
@@ -194,5 +199,58 @@ describe('Gitea 评论分页', () => {
       '评论 3',
     ])
     expect(backend.commentCalls()).toBe(2)
+  })
+
+  it('总数需要超过 200 页时明确失败，不返回半份详情', async () => {
+    const backend = commentsRunner(() => commentBodies(2), { total: 401 })
+
+    const request = backend.tracker.fetchDetail?.('/workspace', { ref: '#15', number: 15 })
+    await expect(request).rejects.toBeInstanceOf(TrackerError)
+    await expect(request).rejects.toMatchObject({ code: 'fetch-failed' })
+    // 第一页就能看出上限不够，不再继续翻页。
+    expect(backend.commentCalls()).toBe(1)
+  })
+
+  it('实例把 limit 夹得比 pageSize 更小时按实际页容量补齐', async () => {
+    const capacity = 30
+    const backend = commentsRunner(
+      (page) =>
+        Array.from({ length: capacity }, (_, offset) => {
+          const id = (page - 1) * capacity + offset + 1
+          return giteaComment({
+            id,
+            login: `user${String(id)}`,
+            body: `评论 ${String(id)}`,
+            createdAt: '2026-11-13T00:00:00Z',
+          })
+        }),
+      { total: 90, pageSize: 50 },
+    )
+
+    const detail = await backend.tracker.fetchDetail?.('/workspace', { ref: '#15', number: 15 })
+
+    expect(detail?.comments).toHaveLength(90)
+    expect(backend.commentCalls()).toBe(3)
+  })
+
+  it('没有总数、翻到 200 页还没拿全时明确失败', async () => {
+    const backend = commentsRunner(
+      (page) =>
+        [0, 1].map((offset) => {
+          const id = (page - 1) * 2 + offset + 1
+          return giteaComment({
+            id,
+            login: `user${String(id)}`,
+            body: `评论 ${String(id)}`,
+            createdAt: '2026-11-13T00:00:00Z',
+          })
+        }),
+      { total: null },
+    )
+
+    const request = backend.tracker.fetchDetail?.('/workspace', { ref: '#15', number: 15 })
+    await expect(request).rejects.toBeInstanceOf(TrackerError)
+    await expect(request).rejects.toMatchObject({ code: 'fetch-failed' })
+    expect(backend.commentCalls()).toBe(200)
   })
 })

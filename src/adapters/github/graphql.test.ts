@@ -4,6 +4,9 @@ import { TrackerError } from '../../core/tracker-error.ts'
 import { GH_ISSUES_OUTPUT } from './fixtures.ts'
 import { parseIssueGraphql } from './graphql.ts'
 
+/** 列表查询固定请求的末页分页信息。 */
+const LAST_PAGE = { hasNextPage: false, endCursor: null }
+
 describe('GraphQL 工单解析', () => {
   it('解析总数与每张票的字段', () => {
     const parsed = parseIssueGraphql(GH_ISSUES_OUTPUT)
@@ -42,6 +45,7 @@ describe('GraphQL 工单解析', () => {
         repository: {
           issues: {
             totalCount: 1,
+            pageInfo: LAST_PAGE,
             nodes: [
               {
                 number: 1,
@@ -66,6 +70,7 @@ describe('GraphQL 工单解析', () => {
         repository: {
           issues: {
             totalCount: 1,
+            pageInfo: LAST_PAGE,
             nodes: [
               {
                 number: 1,
@@ -93,6 +98,7 @@ describe('GraphQL 工单解析', () => {
         repository: {
           issues: {
             totalCount: 1,
+            pageInfo: LAST_PAGE,
             nodes: [
               {
                 number: 1,
@@ -117,6 +123,7 @@ describe('GraphQL 工单解析', () => {
         repository: {
           issues: {
             totalCount: 1,
+            pageInfo: LAST_PAGE,
             nodes: [
               {
                 number: 1,
@@ -154,12 +161,22 @@ describe('GraphQL 工单解析', () => {
     expect(() => parseIssueGraphql(output)).toThrow(/totalCount/)
   })
 
+  it('缺少 pageInfo 时返回数据格式错误，而不是静默当成末页', () => {
+    const output = JSON.stringify({
+      data: { repository: { issues: { totalCount: 0, nodes: [] } } },
+    })
+
+    expect(() => parseIssueGraphql(output)).toThrow(TrackerError)
+    expect(() => parseIssueGraphql(output)).toThrow(/pageInfo/)
+  })
+
   it('状态不是 open/closed 时返回数据格式错误', () => {
     const output = JSON.stringify({
       data: {
         repository: {
           issues: {
             totalCount: 1,
+            pageInfo: LAST_PAGE,
             nodes: [
               {
                 number: 1,
@@ -183,6 +200,7 @@ describe('GraphQL 工单解析', () => {
         repository: {
           issues: {
             totalCount: 1,
+            pageInfo: LAST_PAGE,
             nodes: [
               {
                 number: 1,
@@ -225,6 +243,7 @@ describe('GraphQL 工单解析', () => {
         repository: {
           issues: {
             totalCount: 1,
+            pageInfo: LAST_PAGE,
             nodes: [
               {
                 number: 2,
@@ -254,6 +273,7 @@ describe('GraphQL 工单解析', () => {
         repository: {
           issues: {
             totalCount: 1,
+            pageInfo: LAST_PAGE,
             nodes: [
               {
                 number: 1,
@@ -287,6 +307,7 @@ describe('GraphQL 工单解析', () => {
         repository: {
           issues: {
             totalCount: 3,
+            pageInfo: LAST_PAGE,
             nodes: [
               node(1, 'https://github.com/cnzgray/dsh-mattpocock-workflow/issues/1'),
               node(2, 'javascript:alert(1)'),

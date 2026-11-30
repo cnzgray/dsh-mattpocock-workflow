@@ -193,7 +193,11 @@ describe('GitHub 工单后端', () => {
 })
 
 const EMPTY_ISSUES_OUTPUT = JSON.stringify({
-  data: { repository: { issues: { totalCount: 0, nodes: [] } } },
+  data: {
+    repository: {
+      issues: { totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
+    },
+  },
 })
 
 /**

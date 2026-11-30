@@ -274,6 +274,12 @@ describe('环境检查视图', () => {
 
     await screen.findByTestId('env-remedy-copy-command-failed')
     expect(screen.getByTestId('env-remedy-command').textContent).toBe('brew install gh')
+
+    const manual = screen.getByTestId<HTMLTextAreaElement>('env-remedy-copy-command-manual')
+    expect(manual.value).toBe('brew install gh')
+    expect(manual.readOnly).toBe(true)
+    expect(manual.selectionStart).toBe(0)
+    expect(manual.selectionEnd).toBe(manual.value.length)
   })
 
   it('修好一项后重新检查，该项变绿且解决区消失', async () => {

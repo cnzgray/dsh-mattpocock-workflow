@@ -21,7 +21,7 @@ export interface ParsedIssues {
   readonly tickets: readonly Ticket[]
   /** 当前登录用户登录名；输出里没有时为 null。 */
   readonly viewer: string | null
-  /** 后端是否还有下一页；拿不到分页信息时按没有下一页处理。 */
+  /** 后端是否还有下一页。 */
   readonly hasNextPage: boolean
   /** 下一页的游标；没有下一页时为 null。 */
   readonly endCursor: string | null
@@ -32,7 +32,7 @@ export interface ParsedIssues {
  * @param output - `gh api graphql` 的标准输出。
  * @param repository - 当前仓库的 `owner/name`；响应里带 `nameWithOwner` 时以响应为准。
  * @returns 仓库总数与实际解析到的工单。
- * @throws {TrackerError} 输出不是 JSON、仓库不存在或工单字段不合法。
+ * @throws {TrackerError} 输出不是 JSON、仓库不存在、工单字段或分页信息不合法。
  */
 export function parseIssueGraphql(output: string, repository?: string): ParsedIssues {
   const payload = parseJson(output, 'gh 返回的不是有效 JSON')
@@ -86,18 +86,19 @@ function readViewer(payload: unknown): string | null {
 }
 
 /**
- * 列表的分页游标。拿不到分页信息时按没有下一页处理：
- * 列表查询总是请求 `pageInfo`，缺失只可能是后端没给。
+ * 列表的分页游标。列表查询固定请求 `pageInfo { hasNextPage endCursor }`；
+ * 缺失说明响应不是这份查询的结果，按数据格式错误处理——静默当成「没有下一页」
+ * 会让列表永远停在第一页。
  * @param issues - GraphQL 的 issues 连接。
  * @returns 是否还有下一页与下一页游标。
- * @throws {TrackerError} 分页字段类型不对。
+ * @throws {TrackerError} 分页信息缺失或字段类型不对。
  */
 function readPageCursor(issues: Record<string, unknown>): {
   readonly hasNextPage: boolean
   readonly endCursor: string | null
 } {
   const pageInfo = issues.pageInfo
-  if (!isRecord(pageInfo)) return { hasNextPage: false, endCursor: null }
+  if (!isRecord(pageInfo)) throw invalid('仓库的 issues.pageInfo 缺失')
 
   const hasNextPage = pageInfo.hasNextPage
   if (typeof hasNextPage !== 'boolean') {

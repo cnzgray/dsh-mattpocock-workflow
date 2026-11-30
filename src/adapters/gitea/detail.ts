@@ -183,8 +183,8 @@ async function readIssue(
  * 评论分页的硬上界。
  *
  * 总数已知时页数由总数决定，这个上限仍生效：超过 200 页（默认 50 条一页即
- * 1 万条评论）的部分不再读取。总数未知时它兜住「服务端既不给总数、又反复
- * 返回同一批满页评论」的部署，避免详情读取永远不返回。
+ * 1 万条评论）时明确失败，不返回半份详情。总数未知时它兜住「服务端既不给
+ * 总数、又反复返回同一批满页评论」的部署，翻到上限仍没收口同样失败。
  */
 const MAX_COMMENT_PAGES = 200
 
@@ -221,33 +221,58 @@ async function readComments(
   // 忽略分页的部署在这里就被收口，不会把每页都返回全部评论的接口放大成并发请求。
   const first = await readCommentsPage(deps, workspaceRoot, repository, number, 1)
   absorb(first.entries)
-  if (first.total !== undefined && collected.size >= first.total) return finish()
-  if (first.entries.length < deps.pageSize) return finish()
+  const total = first.total
+  if (total !== undefined) {
+    if (collected.size >= total) return finish()
+    // 总数已知时页数也确定；上限不够就明确失败，不返回半份详情。
+    if (Math.ceil(total / deps.pageSize) > MAX_COMMENT_PAGES) {
+      throw incompleteComments(`超过 ${String(MAX_COMMENT_PAGES)} 页`)
+    }
+  }
+  // 只有总数未知时才把短页当最后一页：总数更大时短页可能只是实例夹小了 limit。
+  if (total === undefined && first.entries.length < deps.pageSize) return finish()
 
   const second = await readCommentsPage(deps, workspaceRoot, repository, number, 2)
-  if (absorb(second.entries) === 0) return finish()
+  if (absorb(second.entries) === 0) {
+    // 没有总数时，重复页说明已经拿全；总数已知却不再新增，说明补不齐。
+    if (total === undefined) return finish()
+    throw incompleteComments(`已取 ${String(collected.size)} / 共 ${String(total)} 条`)
+  }
 
-  const total = first.total
   if (total === undefined) {
     // 拿不到权威总数，只能按短页与「本页没有新增」继续顺序探测。
     for (let page = 3; page <= MAX_COMMENT_PAGES; page += 1) {
       const next = await readCommentsPage(deps, workspaceRoot, repository, number, page)
       const added = absorb(next.entries)
-      if (added === 0) break
-      if (next.total !== undefined && collected.size >= next.total) break
-      if (next.entries.length < deps.pageSize) break
+      if (added === 0) return finish()
+      if (next.total !== undefined && collected.size >= next.total) return finish()
+      if (next.entries.length < deps.pageSize) return finish()
     }
-    return finish()
+    // 翻到上限还没收口：明确失败，避免「看着完整其实缺页」。
+    throw incompleteComments(`超过 ${String(MAX_COMMENT_PAGES)} 页`)
   }
 
-  // 总数已知：页数固定，剩余页并发补齐；顺序由最后的时间排序恢复。
-  const lastPage = Math.min(Math.ceil(total / deps.pageSize), MAX_COMMENT_PAGES)
+  // 总数已知：剩余页并发补齐；顺序由最后的时间排序恢复。
+  // 用前两页实际返回的条数估算页容量：实例可能把 limit 夹得比请求的 pageSize 更小。
+  const pageCapacity = Math.max(first.entries.length, second.entries.length, 1)
+  const lastPage = Math.ceil(total / pageCapacity)
+  if (lastPage > MAX_COMMENT_PAGES) {
+    throw incompleteComments(`超过 ${String(MAX_COMMENT_PAGES)} 页`)
+  }
   const rest = Array.from({ length: Math.max(0, lastPage - 2) }, (_, index) => index + 3)
   const pages = await mapWithConcurrency(rest, deps.concurrency, (page) =>
     readCommentsPage(deps, workspaceRoot, repository, number, page),
   )
   for (const page of pages) absorb(page.entries)
+  if (collected.size < total) {
+    throw incompleteComments(`已取 ${String(collected.size)} / 共 ${String(total)} 条`)
+  }
   return finish()
+}
+
+/** 评论没能取全时的统一失败；宁可报错，也不返回半份详情。 */
+function incompleteComments(detail: string): TrackerError {
+  return new TrackerError('fetch-failed', `Gitea 工单评论未取全：${detail}。`)
 }
 
 async function readCommentsPage(

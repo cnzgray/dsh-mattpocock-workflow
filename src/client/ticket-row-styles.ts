@@ -116,6 +116,14 @@ export const AVATAR_COLORS: readonly string[] = [
   '#424a53',
 ]
 
+/** 创建人区：头像与用户名锁成一组，元信息行换行时不会被拆到两行。 */
+export const AUTHOR_GROUP_STYLE: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 8,
+  minWidth: 0,
+}
+
 /** 创建人用户名：过长时省略，完整值放在 title 里。 */
 export const AUTHOR_NAME_STYLE: CSSProperties = {
   maxWidth: '12ch',
