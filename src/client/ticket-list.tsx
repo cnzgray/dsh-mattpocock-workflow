@@ -6,11 +6,11 @@
 import * as React from 'react'
 
 import { TRIAGE_LABELS } from '../protocol/labels.ts'
-import type { TicketAuthor, TicketSnapshot, TicketStatus } from '../protocol/tracker.ts'
+import type { TicketAuthor, TicketSnapshot } from '../protocol/tracker.ts'
 import { authorName, authorTitle } from './author-text.ts'
+import type { HoverRect } from './hover-card-position.ts'
 import { useI18n } from './i18n.tsx'
 import type { InjectionTarget, PromptInjection } from './injection.ts'
-import type { MessageKey } from './messages.ts'
 import { formatRelativeTime } from './relative-time.ts'
 import { SkillActionBadge } from './skill-action-badge.tsx'
 import {
@@ -21,10 +21,10 @@ import {
   CATEGORY_BADGES,
   EMPTY_STYLE,
   LIST_STYLE,
-  STATUS_BADGES,
-  STATUS_DOT_STYLE,
 } from './task-panel-styles.ts'
 import { TicketAvatar } from './ticket-avatar.tsx'
+import { TicketHoverCard } from './ticket-hover-card.tsx'
+import { hoverTargetOf, useTicketHover } from './ticket-hover.ts'
 import { TicketNumber } from './ticket-number.tsx'
 import {
   ASSIGNEE_GROUP_STYLE,
@@ -45,6 +45,7 @@ import {
   TREE_TOGGLE_STYLE,
 } from './ticket-row-styles.ts'
 import type { TreeRow } from './ticket-tree.ts'
+import { extraLabelsOf, TicketStatusBadge } from './ticket-visuals.tsx'
 import type { RowFields } from './view-preference.ts'
 
 /** 工单列表依赖。 */
@@ -80,14 +81,6 @@ const MAX_EXTRA_LABELS = 3
 /** 行内最多显示几个分配人登录名；超出的折成 `+N`，完整名单放悬停说明。 */
 const MAX_ROW_ASSIGNEES = 2
 
-/** 工单状态到词典键。 */
-const STATUS_KEYS: Readonly<Record<TicketStatus, MessageKey>> = {
-  ready: 'status.ready',
-  blocked: 'status.blocked',
-  closed: 'status.closed',
-  open: 'status.open',
-}
-
 /** 行容器：滚动在外层，底部哨兵跟着卡片一起滚。 */
 const ROWS_STYLE: React.CSSProperties = {
   display: 'flex',
@@ -101,6 +94,10 @@ const ROWS_STYLE: React.CSSProperties = {
  * @returns 卡片列表或空状态。
  */
 export function TicketList(props: TicketListProps): React.ReactElement {
+  const renderedTickets =
+    props.rows === undefined ? props.tickets : props.rows.map((row) => row.ticket)
+  const hover = useTicketHover(renderedTickets)
+
   if (props.tickets.length === 0) {
     return (
       <div data-testid="empty" style={EMPTY_STYLE}>
@@ -109,41 +106,65 @@ export function TicketList(props: TicketListProps): React.ReactElement {
     )
   }
 
+  const hovered = hover.hovered
+  const activeTicket =
+    hovered === null ? undefined : renderedTickets.find((ticket) => ticket.ref === hovered.ref)
+
   return (
-    <div data-testid="ticket-scroll" style={LIST_STYLE}>
-      <div role="list" data-testid="ticket-list" style={ROWS_STYLE}>
-        {props.rows === undefined
-          ? props.tickets.map((ticket) => (
-              <TicketRow
-                key={ticket.ref}
-                ticket={ticket}
-                injected={ticket.ref === props.injected && ticket.skillAction !== 'none'}
-                injection={props.injection}
-                focused={ticket.ref === props.focused}
-                now={props.now}
-                fields={props.fields}
-                onPick={props.onPick}
-                onSkillAction={props.onSkillAction}
-              />
-            ))
-          : props.rows.map((row) => (
-              <TicketRow
-                key={row.ticket.ref}
-                ticket={row.ticket}
-                row={row}
-                injected={row.ticket.ref === props.injected && row.ticket.skillAction !== 'none'}
-                injection={props.injection}
-                focused={row.ticket.ref === props.focused}
-                now={props.now}
-                fields={props.fields}
-                onPick={props.onPick}
-                onSkillAction={props.onSkillAction}
-                {...(props.onToggleTree === undefined ? {} : { onToggleTree: props.onToggleTree })}
-              />
-            ))}
+    <>
+      <div ref={hover.listRef} data-testid="ticket-scroll" style={LIST_STYLE}>
+        <div role="list" data-testid="ticket-list" style={ROWS_STYLE}>
+          {props.rows === undefined
+            ? props.tickets.map((ticket) => (
+                <TicketRow
+                  key={ticket.ref}
+                  ticket={ticket}
+                  injected={ticket.ref === props.injected && ticket.skillAction !== 'none'}
+                  injection={props.injection}
+                  focused={ticket.ref === props.focused}
+                  now={props.now}
+                  fields={props.fields}
+                  onPick={props.onPick}
+                  onSkillAction={props.onSkillAction}
+                  onHoverStart={hover.open}
+                  onHoverEnd={hover.leave}
+                />
+              ))
+            : props.rows.map((row) => (
+                <TicketRow
+                  key={row.ticket.ref}
+                  ticket={row.ticket}
+                  row={row}
+                  injected={row.ticket.ref === props.injected && row.ticket.skillAction !== 'none'}
+                  injection={props.injection}
+                  focused={row.ticket.ref === props.focused}
+                  now={props.now}
+                  fields={props.fields}
+                  onPick={props.onPick}
+                  onSkillAction={props.onSkillAction}
+                  onHoverStart={hover.open}
+                  onHoverEnd={hover.leave}
+                  {...(props.onToggleTree === undefined
+                    ? {}
+                    : { onToggleTree: props.onToggleTree })}
+                />
+              ))}
+        </div>
+        {props.footer}
       </div>
-      {props.footer}
-    </div>
+      {hovered === null || activeTicket === undefined ? null : (
+        <TicketHoverCard
+          key={activeTicket.ref}
+          ticket={activeTicket}
+          tickets={renderedTickets}
+          anchor={hovered.anchor}
+          bounds={hovered.bounds}
+          now={props.now}
+          onPointerEnter={hover.enterCard}
+          onPointerLeave={hover.leaveCard}
+        />
+      )}
+    </>
   )
 }
 
@@ -157,6 +178,8 @@ interface TicketRowProps {
   readonly fields: RowFields
   readonly onPick: (ticket: TicketSnapshot) => void
   readonly onSkillAction: (ticket: TicketSnapshot, target: InjectionTarget) => void
+  readonly onHoverStart: (ref: string, anchor: HoverRect, bounds: HoverRect) => void
+  readonly onHoverEnd: (ref: string) => void
   readonly onToggleTree?: ((ref: string) => void) | undefined
 }
 
@@ -185,6 +208,16 @@ function TicketRow(props: TicketRowProps): React.ReactElement {
         data-depth={props.row === undefined ? undefined : String(props.row.depth)}
         data-focused={props.focused ? 'true' : undefined}
         style={CARD_CONTENT_STYLE}
+        onPointerEnter={(event) => {
+          // 触屏没有悬停语义：点按会先触发 pointerenter，不能把它当成停留。
+          if (event.pointerType === 'touch') return
+          const target = hoverTargetOf(event.currentTarget)
+          props.onHoverStart(ticket.ref, target.anchor, target.bounds)
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType === 'touch') return
+          props.onHoverEnd(ticket.ref)
+        }}
       >
         <button
           type="button"
@@ -241,15 +274,12 @@ function MetaRow(props: {
 }): React.ReactElement {
   const { t } = useI18n()
   const { ticket, row } = props
-  const extra = ticket.labels.filter((label) => label !== ticket.category)
+  const extra = extraLabelsOf(ticket)
   const { shown, hidden } = pickRowLabels(extra, MAX_EXTRA_LABELS)
 
   return (
     <span style={CARD_META_STYLE}>
-      <span style={STATUS_BADGES[ticket.status]}>
-        <span style={STATUS_DOT_STYLE} />
-        {t(STATUS_KEYS[ticket.status])}
-      </span>
+      <TicketStatusBadge status={ticket.status} />
       {ticket.category === null ? null : (
         <span style={CATEGORY_BADGES[ticket.category]}>{ticket.category}</span>
       )}

@@ -7,7 +7,35 @@
 import type { CSSProperties } from 'react'
 import * as React from 'react'
 
-import { COLORS } from './task-panel-styles.ts'
+import type { TicketSnapshot, TicketStatus } from '../protocol/tracker.ts'
+import { useI18n } from './i18n.tsx'
+import type { MessageKey } from './messages.ts'
+import { COLORS, STATUS_BADGES, STATUS_DOT_STYLE } from './task-panel-styles.ts'
+
+/** 工单状态到词典键；列表行与悬停卡共用这一份映射。 */
+export const STATUS_LABEL_KEYS: Readonly<Record<TicketStatus, MessageKey>> = {
+  ready: 'status.ready',
+  blocked: 'status.blocked',
+  closed: 'status.closed',
+  open: 'status.open',
+}
+
+/** 列表行与悬停卡共用的状态徽标。 */
+export function TicketStatusBadge(props: { readonly status: TicketStatus }): React.ReactElement {
+  const { t } = useI18n()
+
+  return (
+    <span style={STATUS_BADGES[props.status]}>
+      <span style={STATUS_DOT_STYLE} />
+      {t(STATUS_LABEL_KEYS[props.status])}
+    </span>
+  )
+}
+
+/** 分类之外的标签，保持后端返回的顺序。 */
+export function extraLabelsOf(ticket: TicketSnapshot): readonly string[] {
+  return ticket.labels.filter((label) => label !== ticket.category)
+}
 
 /** 用户头像：用户名首字母放在按用户名着色的圆片里；没有用户名时显示中性圆片。 */
 export function Avatar(props: {
