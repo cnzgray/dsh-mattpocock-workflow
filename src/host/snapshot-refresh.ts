@@ -16,6 +16,7 @@ import {
   SNAPSHOT_DELTA_MAX_ROWS,
   SNAPSHOT_PAGE_SIZE,
   type ErrorCode,
+  type RpcErrorBody,
   type RpcResult,
   type SnapshotChanges,
   type SnapshotRefreshResult,
@@ -297,6 +298,9 @@ function ticketsDiffer(base: SnapshotStoreEntry, raw: TrackerSnapshot): boolean 
  * 刷新回来数据与库里一致：不写入、不升版本，按界面持有的版本回包。
  * 没带版本（或版本对不上且日志覆盖不到）时回整份；版本一致回 not-modified；
  * 版本落后时从变化日志回净变化。
+ *
+ * 两条「数据没变」路径都要把内存缓存刷成已核验的最新：首屏从库里取数时缓存被标成
+ * `stale:true`，这里不写回的话，下一次 `getSnapshot` 命中的仍是旧标记。
  * @param host - 宿主能力与发布入口。
  * @param workspaceRoot - 工作区根目录。
  * @param resolved - 解析出的后端。
@@ -315,26 +319,30 @@ async function respondUnchanged(
   ifVersion: number | undefined,
   startedAt: number,
 ): Promise<RpcResult<SnapshotRefreshResult>> {
+  const checkedAt = host.now()
   if (ifVersion !== undefined && ifVersion === base.libraryVersion) {
+    const verified = await verifyCachedWorkspace(
+      host,
+      workspaceRoot,
+      resolved,
+      base,
+      raw,
+      checkedAt,
+      startedAt,
+    )
+    if (verified !== null) {
+      host.guard.noteFailure(workspaceRoot, host.now())
+      return { ok: false, error: verified }
+    }
     host.guard.noteSuccess(workspaceRoot)
     return {
       ok: true,
-      result: { kind: 'not-modified', version: base.libraryVersion, checkedAt: host.now() },
+      result: { kind: 'not-modified', version: base.libraryVersion, checkedAt },
     }
   }
 
-  if (ifVersion !== undefined && ifVersion < base.libraryVersion) {
-    const changes = await host.store?.changesSince(workspaceRoot, ifVersion)
-    if (changes !== undefined) {
-      const delta = buildDelta(host, base.libraryVersion, raw.fetchedAt, changes, base)
-      if (delta !== undefined) {
-        host.guard.noteSuccess(workspaceRoot)
-        return { ok: true, result: delta }
-      }
-    }
-  }
-
-  // 回整份：像发布一样组装快照，只是不写库、版本沿用基准。
+  // 数据没变但界面版本落后（或没带版本）：不写库，但内存缓存要换成库里的最新一份。
+  // 只改缓存里的陈旧标记会留下「版本是新的、票还是旧的」的假一致；这里走发布路径重建。
   const published = await host.publish(workspaceRoot, resolved, raw, startedAt, 'full', {
     skipWrite: true,
     versionFallback: base.libraryVersion,
@@ -343,8 +351,73 @@ async function respondUnchanged(
     host.guard.noteFailure(workspaceRoot, host.now())
     return published
   }
+
+  if (ifVersion !== undefined && ifVersion < base.libraryVersion) {
+    const changes = await host.store?.changesSince(workspaceRoot, ifVersion)
+    if (changes !== undefined) {
+      const delta = buildDelta(
+        host,
+        base.libraryVersion,
+        raw.fetchedAt,
+        changes,
+        base,
+        published.result,
+      )
+      if (delta !== undefined) {
+        host.guard.noteSuccess(workspaceRoot)
+        return { ok: true, result: delta }
+      }
+    }
+  }
+
   host.guard.noteSuccess(workspaceRoot)
   return { ok: true, result: { kind: 'full', snapshot: published.result } }
+}
+
+/**
+ * 核对通过但数据没变：把内存缓存改成已核验的最新，下一次读取不再拿回陈旧标记。
+ * 缓存里没有同一仓库、同一库版本的条目时退回一次不写库的发布，让缓存重新建立。
+ * @param host - 宿主能力与发布入口。
+ * @param workspaceRoot - 工作区根目录。
+ * @param resolved - 解析出的后端。
+ * @param base - 库里的基准条目。
+ * @param raw - 这次拉到的原始列表（与基准一致）。
+ * @param checkedAt - 这次核对的时刻，写进快照的数据时间。
+ * @param startedAt - 这次刷新的起始时刻。
+ * @returns 发布失败时的错误；成功时是 null。
+ */
+async function verifyCachedWorkspace(
+  host: RefreshHost,
+  workspaceRoot: string,
+  resolved: ResolvedBackend,
+  base: SnapshotStoreEntry,
+  raw: TrackerSnapshot,
+  checkedAt: number,
+  startedAt: number,
+): Promise<RpcErrorBody | null> {
+  const repositoryHost = resolved.kind === 'markdown' ? null : (resolved.address?.host ?? null)
+  const cached = host.cache.get(workspaceRoot)
+  if (
+    cached?.kind === resolved.kind &&
+    cached.repositoryHost === repositoryHost &&
+    cached.raw.repository === base.repository &&
+    cached.snapshot.libraryVersion === base.libraryVersion
+  ) {
+    cached.snapshot = {
+      ...cached.snapshot,
+      source: 'live',
+      stale: false,
+      refreshError: null,
+      fetchedAt: checkedAt,
+    }
+    return null
+  }
+
+  const published = await host.publish(workspaceRoot, resolved, raw, startedAt, 'full', {
+    skipWrite: true,
+    versionFallback: base.libraryVersion,
+  })
+  return published.ok ? null : published.error
 }
 
 /**

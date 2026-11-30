@@ -6,7 +6,8 @@
  * 刷新失败保留已有数据，只把失败原因记在状态里，不把整屏切成错误页。
  *
  * 面板是常驻的：agent 在建票、triage 之后不会通知面板，所以由面板外层给一个活动信号，
- * 信号一到就后台增量刷新一次。后台刷新不切换成「刷新中」，数据没变也不改写快照——
+ * 信号一到就后台增量刷新一次。面板可见时另外每分钟核对一次，切到后台就停，回到前台补一次。
+ * 后台刷新不切换成「刷新中」，数据没变也不改写快照——
  * 用户看着的筛选、排序、数据时间和提示词草稿都不动。
  */
 import * as React from 'react'
@@ -46,6 +47,16 @@ export interface SnapshotRequestOptions {
    */
   readonly signal?: number | undefined
 }
+
+/**
+ * 面板可见时自动核对的间隔：一分钟一次增量核对。
+ * 增量刷新只取上次之后的变更，后端压力是每分钟一次 fetchChanges；
+ * 连续失败由宿主退避闸门接管（含 Retry-After），冷却期内不会真的打后端。
+ */
+export const AUTO_REFRESH_INTERVAL_MS = 60_000
+
+/** 回到前台或窗口重新聚焦时补核对的最短间隔：刚核对过就不补。 */
+export const FOCUS_REFRESH_MIN_MS = 60_000
 
 /** 请求方式：读缓存、增量刷新、全量刷新、后台自动刷新。 */
 type RequestMode = 'get' | 'refresh' | 'refresh-full' | 'auto'
@@ -145,6 +156,7 @@ export function useSnapshotRequest(
   // 补发用状态而不是直接调用 run：换工作区后旧请求的收尾不能拿旧工作区再拉一次。
   const [retry, setRetry] = React.useState(0)
   const handledRetry = React.useRef(0)
+  const lastRequestAt = React.useRef(0)
 
   const run = React.useCallback(
     async (mode: RequestMode): Promise<void> => {
@@ -153,6 +165,7 @@ export function useSnapshotRequest(
         return
       }
       inFlight.current += 1
+      lastRequestAt.current = Date.now()
       try {
         const applied = await load(mode)
         if (applied !== null && applied.source === 'live') autoRefreshed.current = false
@@ -194,20 +207,14 @@ export function useSnapshotRequest(
     void run('auto')
   }, [signal, workspaceRoot, run])
 
+  usePeriodicRefresh(workspaceRoot, run, lastRequestAt)
+
   // 换工作区时丢掉压下的补发：新工作区有自己的首屏加载，旧仓库的刷新没有意义。
   React.useEffect(() => {
     queued.current = false
   }, [workspaceRoot])
 
-  const refresh = React.useCallback(() => {
-    if (phase === 'loading' || phase === 'refreshing') return
-    void run('refresh')
-  }, [phase, run])
-
-  const refreshFull = React.useCallback(() => {
-    if (phase === 'loading' || phase === 'refreshing') return
-    void run('refresh-full')
-  }, [phase, run])
+  const { refresh, refreshFull } = useManualRefresh(phase, run)
 
   return {
     snapshot,
@@ -220,6 +227,69 @@ export function useSnapshotRequest(
     moreError,
     moreLoading,
   }
+}
+
+/**
+ * 面板打开期的周期核对：可见时每分钟一次；藏在后台不发，回到前台补一次。
+ * 单独成函数只为让请求 hook 保持在行数上限内。
+ * @param workspaceRoot - 当前工作区；没有工作区时不注册。
+ * @param run - 发起一次后台刷新。
+ * @param lastRequestAt - 最近一次真的发请求的时刻，用来避免刚核对过又补一次。
+ */
+function usePeriodicRefresh(
+  workspaceRoot: string | undefined,
+  run: (mode: RequestMode) => Promise<void>,
+  lastRequestAt: React.RefObject<number>,
+): void {
+  // 面板可见时每分钟核对一次：远端在 agent 之外发生的变化也能自己收敛。
+  React.useEffect(() => {
+    if (workspaceRoot === undefined) return undefined
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'hidden') return
+      void run('auto')
+    }, AUTO_REFRESH_INTERVAL_MS)
+    return () => {
+      clearInterval(timer)
+    }
+  }, [workspaceRoot, run])
+
+  // 回到前台或窗口重新聚焦时补一次核对；距上一次请求不足间隔就不补，连续聚焦不叠发。
+  React.useEffect(() => {
+    if (workspaceRoot === undefined) return undefined
+    const onReturn = (): void => {
+      if (document.visibilityState === 'hidden') return
+      if (Date.now() - lastRequestAt.current < FOCUS_REFRESH_MIN_MS) return
+      void run('auto')
+    }
+    document.addEventListener('visibilitychange', onReturn)
+    window.addEventListener('focus', onReturn)
+    return () => {
+      document.removeEventListener('visibilitychange', onReturn)
+      window.removeEventListener('focus', onReturn)
+    }
+  }, [workspaceRoot, run, lastRequestAt])
+}
+
+/**
+ * 手动刷新入口：首屏或刷新还没结束时不再接新的手动请求。
+ * @param phase - 当前请求阶段。
+ * @param run - 发起一次刷新。
+ * @returns 增量刷新与全量刷新两个入口。
+ */
+function useManualRefresh(
+  phase: SnapshotPhase,
+  run: (mode: RequestMode) => Promise<void>,
+): { readonly refresh: () => void; readonly refreshFull: () => void } {
+  const busy = phase === 'loading' || phase === 'refreshing'
+  const refresh = React.useCallback(() => {
+    if (busy) return
+    void run('refresh')
+  }, [busy, run])
+  const refreshFull = React.useCallback(() => {
+    if (busy) return
+    void run('refresh-full')
+  }, [busy, run])
+  return { refresh, refreshFull }
 }
 
 /** 落地一次拉取要用到的状态：几个 ref 与 setState 总是一起出现。 */

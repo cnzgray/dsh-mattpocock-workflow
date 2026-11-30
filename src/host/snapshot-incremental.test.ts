@@ -458,6 +458,61 @@ describe('版本化刷新回包', () => {
     expect(snapshotCalls).toHaveLength(0)
   })
 
+  it('核对通过但数据没变后，下一次读取不再标记陈旧', async () => {
+    const store = memoryStore([
+      storedEntry({ backend: 'gitea', repositoryKey: 'gitea@github.com/cnzgray/repo' }),
+    ])
+    const { service } = serviceWith([snapshot(), snapshot()], 'gitea', undefined, {
+      store,
+      changes: () =>
+        Promise.resolve({ tickets: [], hierarchy: 'native', truncated: false, total: 30 }),
+    })
+
+    const first = expectOk(await service.handle('snapshot.get', { workspaceRoot: ROOT }))
+    expect(first.source).toBe('cache')
+    expect(first.stale).toBe(true)
+
+    expectOk(await service.refresh({ workspaceRoot: ROOT, ifVersion: 1 }))
+
+    // 这次核对成功了：内存缓存要一起变成「已核验的最新」，
+    // 下一次读取不能又把首屏那份陈旧标记端出来。
+    const again = expectOk(await service.handle('snapshot.get', { workspaceRoot: ROOT }))
+    expect(again.source).toBe('live')
+    expect(again.stale).toBe(false)
+    expect(again.refreshError).toBeNull()
+  })
+
+  it('界面版本落后时回变化的行，内存缓存同时换成最新一份', async () => {
+    const store = memoryStore([
+      storedEntry({ backend: 'gitea', repositoryKey: 'gitea@github.com/cnzgray/repo' }),
+    ])
+    const { service } = serviceWith([snapshot(), snapshot()], 'gitea', undefined, {
+      store,
+      changes: () =>
+        Promise.resolve({ tickets: [], hierarchy: 'native', truncated: false, total: 30 }),
+    })
+
+    expectOk(await service.handle('snapshot.get', { workspaceRoot: ROOT }))
+    // 另一个进程（或另一个面板）把库推进到 v2：多了一张 #5。
+    await store.write(
+      storedEntry({
+        backend: 'gitea',
+        repositoryKey: 'gitea@github.com/cnzgray/repo',
+        tickets: [...TICKETS, ticket({ number: 5 })],
+        loaded: TICKETS.length + 1,
+      }),
+    )
+
+    const delta = expectOk(await service.refresh({ workspaceRoot: ROOT, ifVersion: 1 }))
+    expect(delta.kind).toBe('changes')
+
+    const again = expectOk(await service.handle('snapshot.get', { workspaceRoot: ROOT }))
+    expect(again.libraryVersion).toBe(2)
+    expect(again.stale).toBe(false)
+    // 缓存不能只把版本号换成新的、票还是旧的：它必须就是库里 v2 的那一份。
+    expect(again.tickets.some((item) => item.ref === '#5')).toBe(true)
+  })
+
   it('数据变了时只回变化的行与墓碑，不带 ifVersion 时回整份', async () => {
     const store = memoryStore([
       storedEntry({ backend: 'gitea', repositoryKey: 'gitea@github.com/cnzgray/repo' }),

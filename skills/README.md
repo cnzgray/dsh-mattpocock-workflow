@@ -1,21 +1,23 @@
+English | [简体中文](README.zh-CN.md)
+
 # skills
 
-随插件发布的技能（中英两份）。目录结构对照上游 [mattpocock/skills](https://github.com/mattpocock/skills)：
-`skills/<分类>/<技能名>/`，英文文件沿用上游文件名（如 `issue-tracker-gitea.md`），中文版加 `.zh.md` 后缀
-（如 `issue-tracker-gitea.zh.md`）。上游技能升级时按同名文件对齐，不另起目录。
+Skills shipped with the plugin (skill bodies and seed templates are English only, and file names match upstream). The directory structure mirrors upstream [mattpocock/skills](https://github.com/mattpocock/skills):
+`skills/<category>/<skill name>/`; skill files keep their upstream file names (such as `issue-tracker-gitea.md`), with no separate directories and no translation copies.
+When upstream skills are upgraded, align by the same file name.
 
-## 工单后端种子模板
+## Ticket backend seed templates
 
-`engineering/setup-matt-pocock-skills/` 下每种工单后端一份种子模板，初始化工作区时选用其中一份写进
-`docs/agents/issue-tracker.md`。GitHub、GitLab 与本地 Markdown 的模板随上游技能提供；本插件新增的是
-Gitea 版：`issue-tracker-gitea.md`（英）与 `issue-tracker-gitea.zh.md`（中）。
+Under `engineering/setup-matt-pocock-skills/` there is one seed template per ticket backend; when initializing a workspace, choose one of them and write it into
+`docs/agents/issue-tracker.md`. Templates for GitHub, GitLab and local Markdown come with the upstream skills; the one this plugin adds is
+the Gitea version: `issue-tracker-gitea.md`.
 
-Gitea 后端的初始化约定：
+Conventions for initializing the Gitea backend:
 
-1. 当前工作区 `origin` 远端的主机与 `tea logins list --output json` 里某个登录的主机一致时，默认推荐
-   Gitea；用户也可以手动选择；
-2. 选了 Gitea 但没有匹配的登录时停下来，让用户先运行 `tea login add`，不要写出一份用不了的配置；
-3. `tea --version` 低于 0.16 时提示升级，`tea api --include` 与 `--description-file` 依赖这个版本；
-4. 完成标志是在仓库目录里运行 `tea api /repos/{owner}/{repo}` 能返回仓库信息（`tea repo` 只列仓库，
-   不能判断当前目录）；
-5. 先用 `tea labels list --output json` 看缺哪些分诊标签，再用 `tea labels create` 补齐，最后写种子模板。
+1. When the host of the current workspace's `origin` remote matches the host of a login in `tea logins list --output json`, recommend
+   Gitea by default; the user may also choose it manually;
+2. If Gitea is chosen but no matching login exists, stop and have the user run `tea login add` first; do not write a configuration that cannot work;
+3. When `tea --version` is below 0.16, suggest upgrading; `tea api --include` and `--description-file` depend on this version;
+4. The completion criterion is that running `tea api /repos/{owner}/{repo}` in the repository directory returns repository information (`tea repo` only lists repositories
+   and cannot judge the current directory);
+5. First use `tea labels list --output json` to see which triage labels are missing, then use `tea labels create` to add them, and finally write the seed template.

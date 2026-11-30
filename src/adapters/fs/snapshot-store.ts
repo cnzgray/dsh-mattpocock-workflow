@@ -77,6 +77,8 @@ export interface SnapshotChanges {
 
 /** 读到的 meta：条目 + 票文件清单。 */
 interface StoredMeta {
+  /** 读到这份 meta 的目录；清理与列表直接用枚举到的目录，不按工作区重新推导。 */
+  readonly dir: string
   readonly entry: SnapshotStoreEntry
   readonly manifest: readonly ManifestEntry[]
 }
@@ -144,13 +146,12 @@ export function createNodeSnapshotStore(deps: SnapshotStoreDeps = {}): SnapshotS
 
     write: (entry) => commitEntry(dirFor(root, entry.workspaceRoot), entry),
 
-    remove: (workspaceRoot) =>
-      rm(dirFor(root, workspaceRoot), { recursive: true, force: true }).then(() => undefined),
+    remove: (workspaceRoot) => removeCachedPath(dirFor(root, workspaceRoot)),
 
     async list() {
       const entries: SnapshotStoreEntry[] = []
       for (const meta of await listMetas(root)) {
-        const entry = await readWorkspace(dirFor(root, meta.entry.workspaceRoot))
+        const entry = await readWorkspace(meta.dir)
         if (entry !== undefined) entries.push(entry)
       }
       return entries
@@ -159,7 +160,7 @@ export function createNodeSnapshotStore(deps: SnapshotStoreDeps = {}): SnapshotS
     async clear() {
       const metas = await listMetas(root)
       for (const meta of metas) {
-        await rm(dirFor(root, meta.entry.workspaceRoot), { recursive: true, force: true })
+        await removeCachedPath(meta.dir)
       }
       return metas.length + (await sweepLegacyFiles(root))
     },
@@ -212,7 +213,7 @@ async function sweepLegacyFiles(root: string): Promise<number> {
     if (!name.endsWith('.json')) continue
     const path = join(root, name)
     if ((await stat(path)).isDirectory()) continue
-    await rm(path, { force: true })
+    await removeCachedPath(path)
     removed += 1
   }
   return removed
@@ -225,13 +226,13 @@ async function pruneDirs(root: string, now: number): Promise<number> {
     const workspaceRoot = meta.entry.workspaceRoot
     const gone = await isWorkspaceGone(workspaceRoot)
     if (gone === true) {
-      await rm(dirFor(root, workspaceRoot), { recursive: true, force: true })
+      await removeCachedPath(meta.dir)
       removed += 1
       continue
     }
     // 路径暂时不可达时不删：挂载点掉线不该把缓存清掉。
     if (gone === false && now - meta.entry.fetchedAt > SNAPSHOT_STORE_TTL_MS) {
-      await rm(dirFor(root, workspaceRoot), { recursive: true, force: true })
+      await removeCachedPath(meta.dir)
       removed += 1
     }
   }
@@ -240,7 +241,7 @@ async function pruneDirs(root: string, now: number): Promise<number> {
   if (kept.length > SNAPSHOT_STORE_MAX_ENTRIES) {
     const sorted = [...kept].sort((left, right) => left.entry.fetchedAt - right.entry.fetchedAt)
     for (const meta of sorted.slice(0, kept.length - SNAPSHOT_STORE_MAX_ENTRIES)) {
-      await rm(dirFor(root, meta.entry.workspaceRoot), { recursive: true, force: true })
+      await removeCachedPath(meta.dir)
       removed += 1
     }
   }
@@ -428,7 +429,7 @@ async function readMetaAt(dir: string): Promise<StoredMeta | undefined> {
   if (entry === undefined) return undefined
   const manifest = readManifest(payload.manifest)
   if (manifest === undefined) return undefined
-  return { entry, manifest }
+  return { dir, entry, manifest }
 }
 
 /** 校验票文件清单。 */
@@ -531,7 +532,7 @@ async function sweepOrphans(dir: string, live: ReadonlySet<string>): Promise<voi
     return
   }
   for (const name of names) {
-    if (!live.has(name)) await rm(join(ticketsDirOf(dir), name), { force: true })
+    if (!live.has(name)) await removeCachedPath(join(ticketsDirOf(dir), name))
   }
 }
 
@@ -547,7 +548,7 @@ async function writeAtomic(target: string, content: string): Promise<void> {
     await rename(temporary, target)
     await chmod(target, 0o600)
   } catch (error) {
-    await rm(temporary, { force: true }).catch(() => undefined)
+    await removeCachedPath(temporary).catch(() => undefined)
     throw error
   }
 }
@@ -559,12 +560,50 @@ function digest(content: string): string {
 
 /** 某个工作区对应的缓存目录。 */
 function dirFor(root: string, workspaceRoot: string): string {
-  return join(root, keyOf(workspaceRoot))
+  return join(root, snapshotKeyOf(workspaceRoot))
 }
 
-/** 工作区根路径派生的目录名：不含路径信息，也不会有非法字符。 */
-function keyOf(workspaceRoot: string): string {
-  return createHash('sha256').update(workspaceRoot).digest('hex').slice(0, 16)
+/**
+ * 删除缓存文件或目录的统一选项：`recursive` 对单个文件就是 unlink；
+ * 10 次 × 50ms 的线性退避挡住 macOS/Windows 上短暂的 EBUSY/EPERM
+ * （索引器、杀毒或另一个进程还握着句柄）。
+ */
+const CACHE_REMOVE_OPTIONS = {
+  recursive: true,
+  force: true,
+  maxRetries: 10,
+  retryDelay: 50,
+} as const
+
+/**
+ * 删除缓存路径。
+ * @param target - 文件或目录。
+ * @param impl - 删除实现；测试注入它以核对传入的选项。
+ */
+export async function removeCachedPath(
+  target: string,
+  impl: (target: string, options: typeof CACHE_REMOVE_OPTIONS) => Promise<void> = rm,
+): Promise<void> {
+  await impl(target, CACHE_REMOVE_OPTIONS)
+}
+
+/**
+ * 工作区根路径派生的目录名：不含路径信息，也不会有非法字符。
+ *
+ * Windows 上同一路径的写法不固定：Git Bash 给 `c:/work`，别的工具给 `C:\Work`。
+ * 先按平台可比较的写法归一，再散列；否则同一工作区会分裂成两份缓存目录。
+ * 其它平台保持原样，避免把大小写不同的两个真实目录并成一份。
+ * @param workspaceRoot - 工作区根目录。
+ * @param platform - 当前平台；测试用来覆盖两套规则。
+ * @returns 缓存目录名。
+ */
+export function snapshotKeyOf(
+  workspaceRoot: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const comparable =
+    platform === 'win32' ? workspaceRoot.replaceAll('\\', '/').toLowerCase() : workspaceRoot
+  return createHash('sha256').update(comparable).digest('hex').slice(0, 16)
 }
 
 /** 票文件名：引用派生，稳定不变。 */

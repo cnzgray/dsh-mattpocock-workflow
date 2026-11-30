@@ -60,7 +60,10 @@ function stderrOf(error: unknown): string {
 }
 
 afterAll(() => {
-  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  // 临时目录里装着 node_modules 与 tarball：Windows/macOS 上短暂占用很常见，按线性退避重试。
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
+  }
 })
 
 describe('发布载荷', () => {
@@ -70,7 +73,7 @@ describe('发布载荷', () => {
   beforeAll(() => {
     const dir = makeTempDir('dsh-release-')
     // Git 安装走的就是这一步：仓库里没有 lib/，pnpm 装完开发依赖后运行 prepare。
-    rmSync(join(ROOT, 'lib'), { recursive: true, force: true })
+    rmSync(join(ROOT, 'lib'), { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
     run('pnpm', ['run', 'prepare'], ROOT)
     for (const entry of ['index.js', 'client.js']) {
       expect(existsSync(join(ROOT, 'lib', entry)), `prepare 没有构建 lib/${entry}`).toBe(true)

@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -12,6 +11,8 @@ import {
   SNAPSHOT_STORE_MAX_ENTRIES,
   SNAPSHOT_STORE_TTL_MS,
   createNodeSnapshotStore,
+  removeCachedPath,
+  snapshotKeyOf,
 } from './snapshot-store.ts'
 
 let root = ''
@@ -91,8 +92,7 @@ function store() {
 
 /** 工作区对应的缓存目录（布局是适配器内部私事，只在本适配器的测试里用）。 */
 function dirFor(workspaceRoot: string): string {
-  const key = createHash('sha256').update(workspaceRoot).digest('hex').slice(0, 16)
-  return join(root, 'cache', key)
+  return join(root, 'cache', snapshotKeyOf(workspaceRoot))
 }
 
 describe('本地快照库的文件实现', () => {
@@ -354,5 +354,55 @@ describe('本地快照库的文件实现', () => {
 
     expect(withHome.location()).toBe('$DSH_HOME/cache/dsh-mattpocock-workflow')
     expect(withoutHome.location()).toBe('~/.dsh/cache/dsh-mattpocock-workflow')
+  })
+})
+
+describe('缓存目录键与删除', () => {
+  it('Windows 上同一工作区的不同写法落到同一个缓存键', () => {
+    expect(snapshotKeyOf('C:\\Work\\Repo', 'win32')).toBe(snapshotKeyOf('c:/work/repo', 'win32'))
+  })
+
+  it('其它平台不合并大小写不同的路径', () => {
+    expect(snapshotKeyOf('/Work/Repo', 'linux')).not.toBe(snapshotKeyOf('/work/repo', 'linux'))
+  })
+
+  it('删除缓存路径时统一带上重试参数', async () => {
+    const calls: unknown[] = []
+    const target = join(root, 'cache', 'workspace')
+
+    await removeCachedPath(target, (path, options) => {
+      calls.push([path, options])
+      return Promise.resolve()
+    })
+
+    // EBUSY/EPERM 的退避由 rm 自己完成：这里核对选项确实传给了它。
+    expect(calls).toEqual([
+      [target, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }],
+    ])
+  })
+
+  it('删除不存在的缓存路径不报错', async () => {
+    await expect(removeCachedPath(join(root, 'cache', 'gone'))).resolves.toBeUndefined()
+  })
+
+  it('按枚举到的目录读与删：升级前旧键目录也能列出并被清掉', async () => {
+    const cache = store()
+    await cache.write(entry())
+    await rename(dirFor(workspace), join(root, 'cache', 'legacy-key'))
+
+    // 目录名与当前键不一致（模拟升级前的旧键）：列表与清空都按枚举到的目录走。
+    await expect(cache.list()).resolves.toHaveLength(1)
+    await expect(cache.clear()).resolves.toBe(1)
+    await expect(readdir(join(root, 'cache'))).resolves.toEqual([])
+  })
+
+  it('旧键目录在工作区消失时也能被淘汰', async () => {
+    const cache = store()
+    const gone = join(root, 'gone-workspace')
+    await cache.write(entry({ workspaceRoot: gone }))
+    await rename(dirFor(gone), join(root, 'cache', 'legacy-gone'))
+
+    await expect(cache.prune(1_000)).resolves.toBe(1)
+    await expect(readdir(join(root, 'cache'))).resolves.toEqual([])
   })
 })

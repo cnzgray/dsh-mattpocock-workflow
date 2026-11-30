@@ -3,7 +3,8 @@
 #   2. 同一版本的预构建 tarball，作为 GitHub Release 资产，安装时不触发构建；
 #   3. 同一份 tarball 发布到 npm，供按包名安装与注册表更新检查使用。
 # npm 用可信发布（OIDC），仓库里不存任何长期 token；provenance 由 npm 自动生成。
-# 工作流只做构建与产物校验，不跑测试套件——合并前的唯一门禁是本地 `pnpm check`。
+# 发布前先跑发行契约测试：它会重建、打包、装进空目录并让 npm 以 dry-run 验收同一份 tarball，
+# 任一失败都不创建 Release、不发布 npm。其余测试仍只由本地 `pnpm check` 在合并前跑。
 name: release
 
 on:
@@ -34,6 +35,10 @@ jobs:
             echo "tag $GITHUB_REF_NAME 与 package.json 的版本 $expected 不一致"
             exit 1
           fi
+      # 发布闸门：唯一能证明「发布载荷装得上、npm 接受这份 tarball」的检查。
+      # 它自己会重建并打包临时副本，不写仓库的 dist/；失败时到此为止。
+      - name: 发行契约测试
+        run: pnpm vitest run scripts/release-contract.test.ts
       - run: pnpm build
       - name: 打包预构建 tarball
         run: pnpm pack --pack-destination dist

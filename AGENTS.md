@@ -1,37 +1,46 @@
 # AGENTS.md
 
-DSH 插件，用 TypeScript 写，pnpm 管理，Node 24。规范全文见 `docs/adr/0001-engineering-standards.md`。
+DSH plugin written in TypeScript, managed with pnpm, on Node 24. The full standards live in `CONTRIBUTING.md`.
 
-## 命令
+## Commands
 
-- 合并前唯一要跑通的检查：`pnpm check`。它通过即可合并，没有其他门禁。
-- 构建：`pnpm build`（产物在 `lib/`，不进仓库）。
-- 单个测试：`pnpm vitest run <路径>`。
+- The only check that must pass before merging: `pnpm check`. Passing it is enough to merge; there are no other gates.
+- Build: `pnpm build` (output in `lib/`, not committed).
+- Single test: `pnpm vitest run <path>`.
 
-## 目录分层
+## Directory layering
 
-`core`（纯逻辑）← `adapters`（外部系统）← `host`（服务端组装）；`client`（界面）只依赖 `protocol`（消息类型）。依赖方向由 dependency-cruiser 检查，违反时 `pnpm check` 失败。各层的约定写在各自目录的 README.md 里。
+`core` (pure logic) ← `adapters` (external systems) ← `host` (server-side assembly); `client` (UI) depends only on `protocol` (message types). The dependency direction is checked by dependency-cruiser, and a violation fails `pnpm check`. Each layer's conventions are written in its own directory's README.md.
 
-## 硬性规定
+## Hard rules
 
-- 只写 TypeScript，不新增手写 `.js`；导入写 `.ts` 后缀；
-- 测试和源码放在一起，测试名描述行为，不写工单编号；
-- 不提交构建产物、临时文件或超过 1 MB 的文件；
-- 提交标题：`<类型>(<范围>): <中文描述>`；
-- 不改写 git 历史，不 force push。
+- Write only TypeScript; never add hand-written `.js`; use `.ts` suffixes in imports;
+- Keep tests next to the source; test names describe behavior, not ticket numbers;
+- Do not commit build artifacts, temporary files, or files over 1 MB;
+- Commit subject: `<type>(<scope>): <Chinese description>`;
+- Never rewrite `main`'s history or force-push to `main`; development branches may be rebased before merge.
 
-能用工具检查的规则不写在这里：改 lint、依赖规则或测试配置，而不是往本文件加条目。
+Rules a tool can check do not belong here: change the lint, dependency rules or test configuration instead of adding entries to this file.
+
+## Branch model
+
+Single trunk (trunk-based): `main` is the only long-lived branch — no `develop`, `release/*`, or
+`staging`. Development branches, including Orca worktree branches named
+`<bugfix|feat>/<ticket>[-<slug>]`, fork from `main`, stay short-lived, and are deleted once merged;
+merges into `main` are linear — rebase the branch and fast-forward, or squash the PR, never
+`--no-ff`; `pr/*` branches exist only to receive external PRs. Releases ride annotated `vX.Y.Z`
+tags on `main`, never release branches. See the release process in `CONTRIBUTING.md`.
 
 ## Issue tracker, triage labels and domain docs
 
 ### Issue tracker
 
-issue 和 spec 放在 GitHub Issues（`cnzgray/dsh-mattpocock-workflow`），用 `gh` 操作。见 `docs/agents/issue-tracker.md`。
+Issues and specs live in GitHub Issues (`cnzgray/dsh-mattpocock-workflow`) and are operated with `gh`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-使用默认标签：状态标签 `needs-triage` / `needs-info` / `ready-for-agent` / `ready-for-human` / `wontfix`，分类标签 `bug` / `enhancement`。见 `docs/agents/triage-labels.md`。
+Use the default labels: status labels `needs-triage` / `needs-info` / `ready-for-agent` / `ready-for-human` / `wontfix`, and classification labels `bug` / `enhancement`. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-single-context：根目录 `GLOSSARY.md`（按需创建）加 `docs/adr/`。见 `docs/agents/domain.md`。
+single-context: the root `GLOSSARY.md` (created as needed) plus `docs/adr/`. See `docs/agents/domain.md`.

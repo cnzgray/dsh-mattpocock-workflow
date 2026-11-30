@@ -25,7 +25,8 @@ const meta = readPluginMeta(rootDir)
 const paths = buildPaths(rootDir)
 
 // 生产构建是一次性重建：先清空产物目录，避免上一轮的文件残留。
-await rm(paths.libDir, { recursive: true, force: true })
+// 杀毒、索引或开发 watch 还可能握着句柄：macOS/Windows 都会短暂 EBUSY，按线性退避重试。
+await rm(paths.libDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
 
 await build(createHostBuildOptions(meta, paths))
 

@@ -105,8 +105,10 @@ fix(client): 面板刷新时不再丢失滚动位置
    再把 **同一份 tarball** 发布到 npm；
 3. 用户可按包名安装（npm）、用 `github:` 从 Git 安装，或下载 Release 上的 tarball 离线留存。
 
-npm 那一步在 Release 之后：它失败不会挡住 Release，重跑同一个 tag 即可补齐。工作流不跑测试套件：
-合并前的唯一门禁仍是本地 `pnpm check`。构建、打包或 npm 发布失败时工作流直接失败，不会产出半成品。
+npm 那一步在 Release 之后：它失败不会挡住 Release，重跑同一个 tag 即可补齐。工作流在构建前会跑一次
+发行契约测试（`scripts/release-contract.test.ts`）：重建、打包、装进空目录并让 npm 以 dry-run 验收同一份
+tarball，任一失败都不会创建 Release 或发布 npm。其余测试仍只由本地 `pnpm check` 在合并前跑。
+构建、打包或 npm 发布失败时工作流直接失败，不会产出半成品。
 
 想先在本地看产物：
 
