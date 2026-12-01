@@ -415,12 +415,15 @@ describe('工单行的手动技能', () => {
     expect(research.title).toContain('官方文档')
     expect(manualItemFor('#10', 'codebase-design').textContent).toContain('模块落点')
     expect(manualItemFor('#10', 'prototype').textContent).toContain('原型')
+    const askMatt = manualItemFor('#10', 'ask-matt')
+    expect(askMatt.textContent).toContain('/ask-matt')
+    expect(askMatt.textContent).toContain('不代为执行推荐的技能')
     expect(manualTriggerFor('#10').parentElement?.textContent).toContain('按当前问题选择')
 
-    fireEvent.click(research)
-    expect(injectDraft).toHaveBeenCalledWith('/research #10', 'current-session')
+    fireEvent.click(askMatt)
+    expect(injectDraft).toHaveBeenCalledWith('/ask-matt #10', 'current-session')
     expect(onOpenTicket).not.toHaveBeenCalled()
-    expect(screen.queryAllByTestId('row-manual-skill-research')).toHaveLength(0)
+    expect(screen.queryAllByTestId('row-manual-skill-ask-matt')).toHaveLength(0)
   })
 
   it('菜单项右侧用同一段提示词开新会话', async () => {
@@ -432,14 +435,14 @@ describe('工单行的手动技能', () => {
 
     fireEvent.click(manualTriggerFor('#10'))
     const newSession = screen.getByTestId<HTMLButtonElement>(
-      'row-manual-skill-research-new-session',
+      'row-manual-skill-ask-matt-new-session',
     )
     expect(newSession.disabled).toBe(false)
     expect(newSession.title).toContain('新会话')
 
     fireEvent.click(newSession)
-    expect(injectDraft).toHaveBeenCalledWith('/research #10', 'new-session')
-    expect(screen.queryAllByTestId('row-manual-skill-research')).toHaveLength(0)
+    expect(injectDraft).toHaveBeenCalledWith('/ask-matt #10', 'new-session')
+    expect(screen.queryAllByTestId('row-manual-skill-ask-matt')).toHaveLength(0)
   })
 
   it('已关闭的工单没有手动技能入口', async () => {

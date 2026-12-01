@@ -156,7 +156,7 @@ export interface EnvCheckParams {
 
 /**
  * 面板用到的 mattpocock/skills 技能名。提示词模板、流程定义和必需技能清单都从这里取，
- * 不会写错名字。`REQUIRED_SKILLS` 只列处理阶段的前提；`wayfinder`、`pr` 与三个手动技能
+ * 不会写错名字。`REQUIRED_SKILLS` 只列处理阶段的前提；`wayfinder`、`pr` 与四个手动技能
  * 是按需出现的处理命令，不参与环境检查，缺装时由用户按需补装。
  */
 export const PANEL_SKILLS = {
@@ -173,6 +173,7 @@ export const PANEL_SKILLS = {
   research: 'research',
   codebaseDesign: 'codebase-design',
   prototype: 'prototype',
+  askMatt: 'ask-matt',
 } as const
 
 /** 面板用到的技能名之一。提示词模板用它，写错技能名会在类型检查时失败。 */

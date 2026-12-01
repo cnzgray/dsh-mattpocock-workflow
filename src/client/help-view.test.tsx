@@ -228,6 +228,7 @@ describe('手动技能目录', () => {
     research: 'manualSkill.research',
     codebaseDesign: 'manualSkill.codebaseDesign',
     prototype: 'manualSkill.prototype',
+    askMatt: 'manualSkill.askMatt',
   } as const
 
   it('列出手面板不自动推荐、由用户自己判断的技能与各自的适用场景', async () => {
@@ -237,15 +238,22 @@ describe('手动技能目录', () => {
 
     const catalog = screen.getByTestId('manual-skills-help')
     const rows = [...catalog.querySelectorAll('[data-manual-skill]')]
-    expect(rows.map((row) => row.getAttribute('data-manual-skill'))).toEqual(
-      MANUAL_SKILL_IDS.map((id) => MANUAL_SKILLS[id].name),
-    )
+    expect(rows.map((row) => row.getAttribute('data-manual-skill'))).toEqual([
+      'research',
+      'codebase-design',
+      'prototype',
+      'ask-matt',
+    ])
 
     for (const id of MANUAL_SKILL_IDS) {
       const row = catalog.querySelector(`[data-manual-skill="${MANUAL_SKILLS[id].name}"]`)
       expect(row?.textContent).toContain(`/${MANUAL_SKILLS[id].name}`)
       expect(row?.textContent).toContain(builtinZhTranslate(HINT_KEYS[id]))
     }
+
+    const askMatt = catalog.querySelector('[data-manual-skill="ask-matt"]')
+    expect(askMatt?.textContent).toContain('说不清该用哪个技能')
+    expect(askMatt?.textContent).toContain('不代为执行推荐的技能')
 
     // 说明为什么这些技能不在自动推荐里，以及在哪里触发。
     expect(catalog.textContent).toContain('标签或阶段')

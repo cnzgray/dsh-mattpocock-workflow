@@ -21,6 +21,7 @@ const HINT_KEYS: Readonly<Record<ManualSkillId, MessageKey>> = {
   research: 'manualSkill.research',
   codebaseDesign: 'manualSkill.codebaseDesign',
   prototype: 'manualSkill.prototype',
+  askMatt: 'manualSkill.askMatt',
 }
 
 const CARD_STYLE: CSSProperties = {
@@ -117,7 +118,7 @@ const MENU_CHEVRON_STYLE: CSSProperties = {
 }
 
 /** 浮层最大高度；与展开方向判断共用，避免向下展开后被滚动区裁掉。 */
-const MENU_MAX_HEIGHT = 340
+const MENU_MAX_HEIGHT = 480
 
 /** 浮层：贴着触发器展开；宽面板两栏、窄面板单列，行靠近底边时改向上。 */
 const MENU_PANEL_STYLE: CSSProperties = {
@@ -262,7 +263,7 @@ export interface ManualSkillsMenuProps {
 }
 
 /**
- * 列表行的手动技能入口：触发器只占一行小字，浮层展开三个手势与各自的适用场景。
+ * 列表行的手动技能入口：触发器只占一行小字，浮层展开四个手势与各自的适用场景。
  * 点击任一项把「手势 + 引用」填进当前会话；没有可用会话时菜单仍可打开，但条目禁用并说明原因。
  * 触发器与浮层的点击都不冒泡，避免顺带打开工单详情。
  * @param props - 工单引用、注入端口与注入回调。

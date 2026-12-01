@@ -574,6 +574,8 @@ export const zh = {
     '实现前要定模块落点、接口形状或 seam 时，先用深模块词汇把设计讲清楚，再动手。',
   'manualSkill.prototype':
     '状态模型、业务逻辑或交互外观在纸上定不下来时，先写一个可丢弃的原型，用一个能运行或能看见的答案再讨论。',
+  'manualSkill.askMatt':
+    '说不清该用哪个技能，或需要一条从想法到上线的路线时，描述当前处境；它只给出结论和下一步该输入什么，不代为执行推荐的技能。',
   'manualSkill.fill': '填入当前会话：{prompt}',
   'manualSkill.newSession': '在新会话中填入：{prompt}',
   'manualSkill.label': '手动技能',
@@ -1203,6 +1205,8 @@ export const en: Record<MessageKey, string> = {
     'When module placement, interface shape or a seam has to be settled before implementing, design it with the deep-module vocabulary first.',
   'manualSkill.prototype':
     'When a state model, business logic or UI cannot be settled on paper, build a throwaway prototype for an answer you can run or see.',
+  'manualSkill.askMatt':
+    'When you cannot tell which skill fits, or need a route from idea to launch, describe your situation; it only gives a conclusion and what to type next, without running the recommended skill for you.',
   'manualSkill.fill': 'Fill into the current session: {prompt}',
   'manualSkill.newSession': 'Fill into a new session: {prompt}',
   'manualSkill.label': 'Manual skills',

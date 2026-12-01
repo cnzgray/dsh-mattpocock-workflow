@@ -130,6 +130,7 @@ describe('手动技能提示词', () => {
     expect(manualSkillPrompt('research', '#12')).toBe('/research #12')
     expect(manualSkillPrompt('codebaseDesign', '#12')).toBe('/codebase-design #12')
     expect(manualSkillPrompt('prototype', '#12')).toBe('/prototype #12')
+    expect(manualSkillPrompt('askMatt', '#12')).toBe('/ask-matt #12')
   })
 
   it('手势来自流程定义，DSH 发送时能加载对应技能', () => {

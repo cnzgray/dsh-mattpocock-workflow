@@ -797,10 +797,10 @@ describe('手动技能菜单', () => {
 
     fireEvent.click(trigger)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    fireEvent.click(screen.getByTestId('row-manual-skill-research'))
+    fireEvent.click(screen.getByTestId('row-manual-skill-ask-matt'))
 
-    expect(injectDraft).toHaveBeenCalledWith('/research #25', 'current-session')
-    expect(screen.queryByTestId('row-manual-skill-research')).toBeNull()
+    expect(injectDraft).toHaveBeenCalledWith('/ask-matt #25', 'current-session')
+    expect(screen.queryByTestId('row-manual-skill-ask-matt')).toBeNull()
     await screen.findByTestId('inject-notice')
     expect(element('inject-notice').textContent).toContain('已填入')
   })

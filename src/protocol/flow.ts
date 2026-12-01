@@ -144,14 +144,15 @@ export interface ManualSkill {
 }
 
 /** 手动技能 id；顺序即帮助页与工单详情的展示顺序。 */
-export const MANUAL_SKILL_IDS = ['research', 'codebaseDesign', 'prototype'] as const
+export const MANUAL_SKILL_IDS = ['research', 'codebaseDesign', 'prototype', 'askMatt'] as const
 
 /** 手动技能 id 的联合类型。 */
 export type ManualSkillId = (typeof MANUAL_SKILL_IDS)[number]
 
-/** 三个手动技能的技能名；展示文案在界面词典里，协议只定义技能手势。 */
+/** 四个手动技能的技能名；展示文案在界面词典里，协议只定义技能手势。 */
 export const MANUAL_SKILLS = {
   research: { name: PANEL_SKILLS.research },
   codebaseDesign: { name: PANEL_SKILLS.codebaseDesign },
   prototype: { name: PANEL_SKILLS.prototype },
+  askMatt: { name: PANEL_SKILLS.askMatt },
 } as const satisfies Record<ManualSkillId, ManualSkill>
