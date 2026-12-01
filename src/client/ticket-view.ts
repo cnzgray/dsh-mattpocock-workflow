@@ -13,6 +13,18 @@ export type TicketSortKey = 'updated' | 'created' | 'number' | 'title' | 'status
 /** 排序方向。 */
 export type SortDirection = 'asc' | 'desc'
 
+/** 过滤条件的固定顺序；文案由界面按当前语言取。 */
+export const TICKET_FILTERS: readonly TicketFilter[] = ['all', 'open', 'closed', 'blocked', 'ready']
+
+/** 排序字段的固定顺序；文案由界面按当前语言取。 */
+export const TICKET_SORT_KEYS: readonly TicketSortKey[] = [
+  'status',
+  'updated',
+  'created',
+  'number',
+  'title',
+]
+
 /** “可接 / 阻塞 / 已关闭”三类数量。 */
 export interface TicketCounts {
   readonly ready: number

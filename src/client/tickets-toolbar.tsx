@@ -13,10 +13,15 @@ import {
   CHIP_STYLE,
   COLORS,
   SEGMENTED_STYLE,
-  TICKET_FILTERS,
   TOOLBAR_STYLE,
 } from './task-panel-styles.ts'
-import type { TicketSortKey, TicketCounts, TicketFilter, SortDirection } from './ticket-view.ts'
+import {
+  TICKET_FILTERS,
+  type TicketSortKey,
+  type TicketCounts,
+  type TicketFilter,
+  type SortDirection,
+} from './ticket-view.ts'
 
 /** 过滤条件到词典键。 */
 const FILTER_KEYS: Readonly<Record<TicketFilter, MessageKey>> = {

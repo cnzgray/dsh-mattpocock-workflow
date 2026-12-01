@@ -12,6 +12,7 @@ import {
   detail,
   element,
   fakeBackend,
+  readOnlyCapabilities,
   renderView,
   snapshotTicket,
   target,
@@ -414,16 +415,7 @@ describe('工单详情的后端能力', () => {
       assignees: [],
       labels: ['ready-for-agent'],
       comments: [{ id: null, author: null, body: '本地讨论记录', createdAt: null }],
-      capabilities: {
-        title: false,
-        body: false,
-        comment: false,
-        labels: false,
-        assignees: false,
-        state: false,
-        link: false,
-        delete: false,
-      },
+      capabilities: readOnlyCapabilities(),
     })
     const backend = fakeBackend(local)
     renderView(backend.client, {
@@ -621,16 +613,7 @@ describe('添加标签与分配人时的补全', () => {
   it('后端不能改标签时不读取候选', async () => {
     const backend = fakeBackend(
       detail({
-        capabilities: {
-          title: false,
-          body: false,
-          comment: false,
-          labels: false,
-          assignees: false,
-          state: false,
-          link: true,
-          delete: false,
-        },
+        capabilities: readOnlyCapabilities({ link: true }),
       }),
     )
     renderView(backend.client)

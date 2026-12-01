@@ -6,7 +6,6 @@ import type { CSSProperties } from 'react'
 
 import type { TicketActionReason } from '../protocol/labels.ts'
 import type { TicketStatus } from '../protocol/tracker.ts'
-import type { TicketFilter, TicketSortKey } from './ticket-view.ts'
 
 /** 等宽字体：命令名、标签名与可复制的命令块共用。 */
 export const MONO_FONT = 'ui-monospace, SFMono-Regular, Menlo, monospace'
@@ -619,15 +618,3 @@ export const ERROR_STYLE: CSSProperties = {
   color: COLORS.error,
   fontSize: 12,
 }
-
-/** 过滤条件的固定顺序；文案由界面按当前语言取。 */
-export const TICKET_FILTERS: readonly TicketFilter[] = ['all', 'open', 'closed', 'blocked', 'ready']
-
-/** 排序字段的固定顺序；文案由界面按当前语言取。 */
-export const TICKET_SORT_KEYS: readonly TicketSortKey[] = [
-  'status',
-  'updated',
-  'created',
-  'number',
-  'title',
-]

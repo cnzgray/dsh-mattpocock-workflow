@@ -7,8 +7,8 @@ import type { CSSProperties } from 'react'
 
 import { useI18n } from './i18n.tsx'
 import type { MessageKey } from './messages.ts'
-import { COLORS, SEGMENTED_STYLE, TICKET_SORT_KEYS } from './task-panel-styles.ts'
-import type { SortDirection, TicketSortKey } from './ticket-view.ts'
+import { COLORS, SEGMENTED_STYLE } from './task-panel-styles.ts'
+import { TICKET_SORT_KEYS, type SortDirection, type TicketSortKey } from './ticket-view.ts'
 
 /** 整组靠右：和左侧的状态过滤分开。 */
 const GROUP_STYLE: CSSProperties = {

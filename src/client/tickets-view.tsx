@@ -221,11 +221,7 @@ export function TicketsView(props: TicketsViewProps): React.ReactElement {
         onRefresh={state.refresh}
         onRefreshFull={state.refreshFull}
       />
-      {props.actions === undefined ? (
-        <div style={ACTION_BAR_STYLE}>
-          <ActionBar injection={props.injection} onInject={state.inject} />
-        </div>
-      ) : null}
+      <OwnActionBar actions={props.actions} injection={props.injection} onInject={state.inject} />
       {state.error !== null ? (
         <ErrorBanner error={state.error} onOpenEnvCheck={props.onOpenEnvCheck} />
       ) : null}
@@ -279,6 +275,20 @@ export function TicketsView(props: TicketsViewProps): React.ReactElement {
         </div>
       ) : null}
       <Footer injection={props.injection} notice={state.notice} tone={state.noticeTone} />
+    </div>
+  )
+}
+
+/** 面板未托管注入时，动作栏在列表顶部单占一行。 */
+function OwnActionBar(props: {
+  readonly actions: TicketActionsState | undefined
+  readonly injection: PromptInjection
+  readonly onInject: TicketActionsState['inject']
+}): React.ReactElement | null {
+  if (props.actions !== undefined) return null
+  return (
+    <div style={ACTION_BAR_STYLE}>
+      <ActionBar injection={props.injection} onInject={props.onInject} />
     </div>
   )
 }

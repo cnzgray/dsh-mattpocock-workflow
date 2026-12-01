@@ -7,6 +7,7 @@ import * as React from 'react'
 
 import { emptyMetrics } from '../protocol/snapshot-test-support.ts'
 import type {
+  DetailCapabilities,
   RpcErrorBody,
   RpcResult,
   TicketAttachment,
@@ -53,6 +54,23 @@ export const DETAIL: TicketDetail = {
     link: true,
     delete: false,
   },
+}
+
+/** 全只读后端的能力位；用例用来说明「这个后端什么都不支持」。 */
+export function readOnlyCapabilities(
+  overrides: Partial<DetailCapabilities> = {},
+): DetailCapabilities {
+  return {
+    title: false,
+    body: false,
+    comment: false,
+    labels: false,
+    assignees: false,
+    state: false,
+    link: false,
+    delete: false,
+    ...overrides,
+  }
 }
 
 export const OPTIONS: TicketOptions = {
