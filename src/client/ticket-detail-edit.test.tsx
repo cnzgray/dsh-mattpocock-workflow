@@ -56,7 +56,10 @@ describe('工单详情的字段编辑', () => {
     renderView(backend.client)
     await screen.findByTestId('detail-title')
 
-    fireEvent.click(element('detail-body-edit'))
+    const edit = element('detail-body-edit')
+    expect(edit.closest('header')).toBe(element('detail-body-section').querySelector('header'))
+    expect(edit.previousElementSibling).toBe(element('detail-author'))
+    fireEvent.click(edit)
     fireEvent.change(screen.getByTestId<HTMLTextAreaElement>('detail-body-input'), {
       target: { value: '' },
     })

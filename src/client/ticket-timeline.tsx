@@ -24,6 +24,7 @@ import {
   TIMELINE_TIME_STYLE,
 } from './ticket-timeline-styles.ts'
 import { EditableBody, CommentComposer } from './ticket-detail-editors.tsx'
+import { DETAIL_SMALL_BUTTON_STYLE } from './ticket-detail-styles.ts'
 import { Avatar } from './ticket-visuals.tsx'
 
 /** 正文卡片加全部评论。 */
@@ -38,6 +39,7 @@ export function Timeline(props: {
 }): React.ReactElement {
   const { t } = useI18n()
   const { detail, loadAttachment } = props
+  const [bodyEditing, setBodyEditing] = React.useState(false)
   const attachments = React.useMemo<MarkdownAttachments | null>(
     () =>
       detail.uploadsBaseUrl === null || loadAttachment === undefined
@@ -57,12 +59,23 @@ export function Timeline(props: {
         time={detail.createdAt}
         isTicketAuthor={false}
         ariaLabel={t('detail.bodyLabel')}
+        headerAction={
+          detail.capabilities.body && !bodyEditing ? (
+            <BodyEditButton
+              busy={props.busy}
+              onEdit={() => {
+                setBodyEditing(true)
+              }}
+            />
+          ) : null
+        }
       >
         <EditableBody
           body={detail.body}
-          editable={detail.capabilities.body}
+          editing={bodyEditing}
           busy={props.busy}
           attachments={attachments}
+          onEditingChange={setBodyEditing}
           onApply={props.onApply}
         />
       </TimelineCard>
@@ -91,6 +104,27 @@ export function Timeline(props: {
         <CommentComposer busy={props.busy} onSubmit={props.onComment} />
       ) : null}
     </div>
+  )
+}
+
+function BodyEditButton(props: {
+  readonly busy: boolean
+  readonly onEdit: () => void
+}): React.ReactElement {
+  const { t } = useI18n()
+  return (
+    <button
+      type="button"
+      data-testid="detail-body-edit"
+      data-hover="soft"
+      aria-label={t('detail.editBody')}
+      title={t('detail.editBody')}
+      disabled={props.busy}
+      onClick={props.onEdit}
+      style={{ ...DETAIL_SMALL_BUTTON_STYLE, flex: 'none' }}
+    >
+      {t('detail.edit')}
+    </button>
   )
 }
 
@@ -127,6 +161,7 @@ function TimelineCard(props: {
   readonly time: string | null
   readonly isTicketAuthor: boolean
   readonly ariaLabel: string
+  readonly headerAction?: React.ReactNode
   readonly children: React.ReactNode
 }): React.ReactElement {
   const { t } = useI18n()
@@ -147,6 +182,7 @@ function TimelineCard(props: {
             {t('detail.author')}
           </span>
         ) : null}
+        {props.headerAction}
       </header>
       <div style={TIMELINE_CARD_BODY_STYLE}>{props.children}</div>
     </article>

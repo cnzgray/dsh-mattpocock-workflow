@@ -107,55 +107,34 @@ export function EditableTitle(props: {
   )
 }
 
-/** 正文：可写时展开编辑区；正文允许清空。 */
+/** 正文：卡片头部触发编辑；正文允许清空。 */
 export function EditableBody(props: {
   readonly body: string
-  readonly editable: boolean
+  readonly editing: boolean
   readonly busy: boolean
   readonly attachments: MarkdownAttachments | null
+  readonly onEditingChange: (editing: boolean) => void
   readonly onApply: (patch: TicketPatch) => Promise<boolean>
 }): React.ReactElement {
   const { t } = useI18n()
-  const [editing, setEditing] = React.useState(false)
   const [draft, setDraft] = React.useState(props.body)
 
   React.useEffect(() => {
-    if (!editing) setDraft(props.body)
-  }, [props.body, editing])
+    if (!props.editing) setDraft(props.body)
+  }, [props.body, props.editing])
 
-  if (!editing) {
-    return (
-      <>
-        {props.body.trim().length === 0 ? (
-          <div data-testid="detail-no-body" style={TIMELINE_EMPTY_STYLE}>
-            {t('detail.noBody')}
-          </div>
-        ) : (
-          <MarkdownBody testId="detail-body" source={props.body} attachments={props.attachments} />
-        )}
-        {props.editable ? (
-          <button
-            type="button"
-            data-testid="detail-body-edit"
-            data-hover="soft"
-            aria-label={t('detail.editBody')}
-            title={t('detail.editBody')}
-            disabled={props.busy}
-            onClick={() => {
-              setDraft(props.body)
-              setEditing(true)
-            }}
-            style={{ ...DETAIL_SMALL_BUTTON_STYLE, marginTop: 6 }}
-          >
-            {t('detail.edit')}
-          </button>
-        ) : null}
-      </>
+  if (!props.editing) {
+    return props.body.trim().length === 0 ? (
+      <div data-testid="detail-no-body" style={TIMELINE_EMPTY_STYLE}>
+        {t('detail.noBody')}
+      </div>
+    ) : (
+      <MarkdownBody testId="detail-body" source={props.body} attachments={props.attachments} />
     )
   }
 
   const save = async (): Promise<void> => {
-    if (await props.onApply({ body: draft })) setEditing(false)
+    if (await props.onApply({ body: draft })) props.onEditingChange(false)
   }
 
   return (
@@ -168,17 +147,19 @@ export function EditableBody(props: {
         onChange={(event) => {
           setDraft(event.target.value)
         }}
-        style={DETAIL_TEXTAREA_STYLE}
+        style={{ ...DETAIL_TEXTAREA_STYLE, height: 'clamp(240px, 45vh, 480px)' }}
       />
-      <EditButtons
-        busy={props.busy}
-        canSave
-        onSave={save}
-        onCancel={() => {
-          setEditing(false)
-          setDraft(props.body)
-        }}
-      />
+      <div style={{ ...DETAIL_EDIT_ROW_STYLE, justifyContent: 'flex-end' }}>
+        <EditButtons
+          busy={props.busy}
+          canSave
+          onSave={save}
+          onCancel={() => {
+            props.onEditingChange(false)
+            setDraft(props.body)
+          }}
+        />
+      </div>
     </div>
   )
 }
