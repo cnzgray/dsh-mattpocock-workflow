@@ -308,13 +308,14 @@ export const TOOLBAR_STYLE: CSSProperties = {
   padding: '0 12px 4px',
 }
 
-/** 列表头：左边“已加载”计数，右边布局切换。 */
+/** 列表头：左边“已加载”计数，右边搜索框与布局切换。 */
 export const LIST_HEADER_STYLE: CSSProperties = {
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: 8,
+  minHeight: 20,
   padding: '0 12px 6px',
 }
 

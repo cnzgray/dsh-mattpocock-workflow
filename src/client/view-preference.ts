@@ -24,6 +24,8 @@ export interface ViewPreference {
   readonly assignedToMe: boolean
   /** 只看我创建的工单；默认关闭。 */
   readonly createdByMe: boolean
+  /** 关键词搜索词；空串表示不搜索。只过滤已加载窗口，不改变统计口径。 */
+  readonly query: string
   /** 列表布局；旧存档没有这个字段时回退平铺。 */
   readonly layout: TicketLayout
   /** 行内是否显示创建人；默认显示，与加入开关前的显示一致。 */
@@ -43,6 +45,7 @@ export const DEFAULT_VIEW: ViewPreference = {
   direction: 'asc',
   assignedToMe: false,
   createdByMe: false,
+  query: '',
   layout: 'flat',
   showAuthor: true,
   showCreatedAt: true,
@@ -114,6 +117,7 @@ export function readViewPreference(
     direction: isDirection(stored.direction) ? stored.direction : DEFAULT_VIEW.direction,
     assignedToMe: isBoolean(stored.assignedToMe) ? stored.assignedToMe : DEFAULT_VIEW.assignedToMe,
     createdByMe: isBoolean(stored.createdByMe) ? stored.createdByMe : DEFAULT_VIEW.createdByMe,
+    query: typeof stored.query === 'string' ? stored.query : DEFAULT_VIEW.query,
     layout: isLayout(stored.layout) ? stored.layout : DEFAULT_VIEW.layout,
     showAuthor: isBoolean(stored.showAuthor) ? stored.showAuthor : DEFAULT_VIEW.showAuthor,
     showCreatedAt: isBoolean(stored.showCreatedAt)
@@ -152,6 +156,7 @@ export function writeViewPreference(
         direction: preference.direction,
         assignedToMe: preference.assignedToMe,
         createdByMe: preference.createdByMe,
+        query: preference.query,
         layout: preference.layout,
         showAuthor: preference.showAuthor,
         showCreatedAt: preference.showCreatedAt,

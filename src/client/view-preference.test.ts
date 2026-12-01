@@ -17,6 +17,7 @@ const SAVED: ViewPreference = {
   direction: 'desc',
   assignedToMe: true,
   createdByMe: false,
+  query: 'bravo',
   layout: 'tree',
   showAuthor: false,
   showCreatedAt: false,
@@ -162,6 +163,36 @@ describe('视图偏好', () => {
       ...SAVED,
       layout: DEFAULT_VIEW.layout,
     })
+  })
+
+  it('旧记录没有搜索词时按空串读取，其余字段保留', () => {
+    const storage = new MemoryStorage()
+    writeViewPreference(storage, '/repo', SAVED)
+    storage.rewriteOnly((record) => {
+      delete record.query
+    })
+
+    expect(readViewPreference(storage, '/repo')).toEqual({
+      ...SAVED,
+      query: DEFAULT_VIEW.query,
+    })
+  })
+
+  it('非法搜索词只回退搜索词', () => {
+    const storage = new MemoryStorage()
+    writeViewPreference(storage, '/repo', SAVED)
+    storage.rewriteOnly((record) => {
+      record.query = 42
+    })
+
+    expect(readViewPreference(storage, '/repo')).toEqual({
+      ...SAVED,
+      query: DEFAULT_VIEW.query,
+    })
+  })
+
+  it('默认视图不搜索', () => {
+    expect(DEFAULT_VIEW.query).toBe('')
   })
 
   it('非法方向只回退方向', () => {

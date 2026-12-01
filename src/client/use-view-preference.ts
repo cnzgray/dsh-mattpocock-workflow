@@ -21,6 +21,7 @@ export interface ViewPreferenceControls {
   readonly toggleSort: (key: TicketSortKey) => void
   readonly toggleAssignedToMe: () => void
   readonly toggleCreatedByMe: () => void
+  readonly setQuery: (query: string) => void
   readonly clearMyTickets: () => void
   readonly setLayout: (layout: TicketLayout) => void
   /** 切换行内某个可选字段的显示。 */
@@ -79,6 +80,9 @@ export function useViewPreference(workspaceRoot: string | undefined): ViewPrefer
     },
     toggleCreatedByMe: () => {
       apply({ ...preference, createdByMe: !preference.createdByMe })
+    },
+    setQuery: (query) => {
+      apply({ ...preference, query })
     },
     clearMyTickets: () => {
       apply({ ...preference, assignedToMe: false, createdByMe: false })

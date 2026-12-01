@@ -102,6 +102,11 @@ export const zh = {
   'filter.blocked': '阻塞',
   'filter.ready': '可接',
 
+  'search.label': '搜索工单',
+  'search.placeholder': '搜索标题、编号或标签',
+  'search.scopeHint': '搜索只覆盖已加载的工单；Ctrl+F / ⌘F 打开，Esc 关闭。',
+  'search.close': '清空并关闭搜索（Esc）',
+
   'mine.group': '我的工单筛选',
   'mine.assigned': '分配给我',
   'mine.created': '我创建的',
@@ -658,6 +663,11 @@ export const en: Record<MessageKey, string> = {
   'filter.closed': 'Closed',
   'filter.blocked': 'Blocked',
   'filter.ready': 'Ready',
+
+  'search.label': 'Search tickets',
+  'search.placeholder': 'Search titles, numbers or labels',
+  'search.scopeHint': 'Search covers loaded tickets only; Ctrl+F / ⌘F opens, Esc closes.',
+  'search.close': 'Clear and close search (Esc)',
 
   'mine.group': 'My ticket filters',
   'mine.assigned': 'Assigned to me',

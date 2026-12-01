@@ -152,6 +152,23 @@ export function CloseIcon(): React.ReactElement {
   )
 }
 
+/** 搜索框前的放大镜。 */
+export function SearchIcon(): React.ReactElement {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      style={{ flex: 'none' }}
+    >
+      <circle cx="7" cy="7" r="4.2" stroke="currentColor" strokeWidth="1.4" />
+      <path d="m10.3 10.3 2.9 2.9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 /** 属性条里标签组的前导图标。 */
 export function TagIcon(): React.ReactElement {
   return (

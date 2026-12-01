@@ -119,6 +119,38 @@ export function filterMyTickets(
   )
 }
 
+/**
+ * 按关键词搜索。查询串按空白切词，全部词都命中同一张票才保留。
+ * 命中范围：标题、引用（远端编号或本地路径）、标签、正文摘要（后端提供时）。
+ * 大小写不敏感；空查询返回原列表的副本。
+ * @param tickets - 已判定的工单。
+ * @param query - 用户输入的原始搜索词。
+ * @returns 保持原顺序的新数组。
+ */
+export function searchTickets(
+  tickets: readonly TicketSnapshot[],
+  query: string,
+): readonly TicketSnapshot[] {
+  const terms = query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((term) => term.length > 0)
+  if (terms.length === 0) return [...tickets]
+
+  return tickets.filter((ticket) => {
+    const haystack = searchableText(ticket)
+    return terms.every((term) => haystack.includes(term))
+  })
+}
+
+/** 一张票参与关键词匹配的文本；字段之间用换行隔开，避免跨字段拼出假命中。 */
+function searchableText(ticket: TicketSnapshot): string {
+  const parts: string[] = [ticket.title, ticket.ref, ...ticket.labels]
+  if (ticket.number !== null) parts.push(`#${String(ticket.number)}`)
+  if (ticket.excerpt !== undefined) parts.push(ticket.excerpt)
+  return parts.join('\n').toLowerCase()
+}
+
 /** 登录名比较不区分大小写。 */
 function sameLogin(left: string, right: string): boolean {
   return left.toLowerCase() === right.toLowerCase()

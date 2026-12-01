@@ -7,6 +7,7 @@ import {
   defaultSortDirection,
   filterMyTickets,
   filterTickets,
+  searchTickets,
   sortTickets,
 } from './ticket-view.ts'
 
@@ -224,6 +225,55 @@ describe('人员筛选', () => {
     filterMyTickets(PEOPLE, { assignedToMe: true, createdByMe: true }, ALICE)
 
     expect(PEOPLE).toEqual(original)
+  })
+})
+
+describe('关键词搜索', () => {
+  const SEARCHABLE: readonly TicketSnapshot[] = [
+    ticket({ number: 10, title: 'Panel search box' }),
+    ticket({ number: 11, title: '工具栏', labels: ['enhancement', 'ready-for-agent'] }),
+    ticket({ number: 12, title: '第三张', excerpt: '关键词过滤只覆盖已加载窗口' }),
+    ticket({ number: null, title: '本地票', ref: '.scratch/feature/issues/01-local.md' }),
+  ]
+
+  function numbers(tickets: readonly TicketSnapshot[]): readonly (number | null)[] {
+    return tickets.map((item) => item.number)
+  }
+
+  it('空查询与纯空白保持原顺序', () => {
+    expect(searchTickets(SEARCHABLE, '')).toEqual(SEARCHABLE)
+    expect(searchTickets(SEARCHABLE, '   ')).toEqual(SEARCHABLE)
+  })
+
+  it('标题匹配不区分大小写', () => {
+    expect(numbers(searchTickets(SEARCHABLE, 'PANEL'))).toEqual([10])
+  })
+
+  it('编号带 # 与不带 # 都能命中', () => {
+    expect(numbers(searchTickets(SEARCHABLE, '#11'))).toEqual([11])
+    expect(numbers(searchTickets(SEARCHABLE, '11'))).toEqual([11])
+  })
+
+  it('标签与正文摘要参与匹配', () => {
+    expect(numbers(searchTickets(SEARCHABLE, 'ready-for-agent'))).toEqual([11])
+    expect(numbers(searchTickets(SEARCHABLE, '关键词'))).toEqual([12])
+  })
+
+  it('多个词必须在同一张票上全部命中', () => {
+    expect(numbers(searchTickets(SEARCHABLE, 'panel box'))).toEqual([10])
+    expect(numbers(searchTickets(SEARCHABLE, 'panel enhancement'))).toEqual([])
+  })
+
+  it('本地票按引用路径匹配', () => {
+    expect(numbers(searchTickets(SEARCHABLE, '01-local'))).toEqual([null])
+  })
+
+  it('不修改输入数组', () => {
+    const before = SEARCHABLE.map((item) => item.ref)
+
+    searchTickets(SEARCHABLE, 'panel')
+
+    expect(SEARCHABLE.map((item) => item.ref)).toEqual(before)
   })
 })
 

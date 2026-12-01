@@ -29,6 +29,9 @@ import {
   TREE_DEGRADED_STYLE,
   TREE_NOTE_STYLE,
 } from './task-panel-styles.ts'
+import { SearchControl } from './search-control.tsx'
+import { SEARCH_INLINE_STYLE } from './search-control-styles.ts'
+import { useSearchShortcut } from './use-search-shortcut.ts'
 import { buildTicketTree, type TreeRow } from './ticket-tree.ts'
 import { hierarchyHintKey, LayoutControl } from './tickets-tree-controls.tsx'
 import { Toolbar } from './tickets-toolbar.tsx'
@@ -38,6 +41,7 @@ import {
   countTickets,
   filterMyTickets,
   filterTickets,
+  searchTickets,
   sortTickets,
   type MyTicketCounts,
   type SortDirection,
@@ -89,6 +93,7 @@ interface TicketsViewState {
   readonly setLayout: (layout: TicketLayout) => void
   readonly toggleAssignedToMe: () => void
   readonly toggleCreatedByMe: () => void
+  readonly setQuery: (query: string) => void
   readonly clearMyTickets: () => void
   readonly toggleRowField: (field: RowField) => void
   readonly tickets: readonly TicketSnapshot[]
@@ -121,6 +126,7 @@ function useTicketsViewState(props: TicketsViewProps): TicketsViewState {
     setLayout,
     toggleAssignedToMe,
     toggleCreatedByMe,
+    setQuery,
     clearMyTickets,
     toggleRowField,
   } = useViewPreference(props.workspaceRoot)
@@ -134,7 +140,7 @@ function useTicketsViewState(props: TicketsViewProps): TicketsViewState {
   const counts = countTickets(tickets)
   const myCounts = countMyTickets(statusFiltered, viewer)
   const visible = sortTickets(
-    filterMyTickets(statusFiltered, preference, viewer),
+    searchTickets(filterMyTickets(statusFiltered, preference, viewer), preference.query),
     preference.sortKey,
     preference.direction,
   )
@@ -169,6 +175,7 @@ function useTicketsViewState(props: TicketsViewProps): TicketsViewState {
     setLayout,
     toggleAssignedToMe,
     toggleCreatedByMe,
+    setQuery,
     clearMyTickets,
     toggleRowField,
     tickets,
@@ -194,6 +201,9 @@ function useTicketsViewState(props: TicketsViewProps): TicketsViewState {
 export function TicketsView(props: TicketsViewProps): React.ReactElement {
   const { t } = useI18n()
   const state = useTicketsViewState(props)
+  const search = useSearchShortcut(props.workspaceRoot, state.preference.query, () => {
+    state.setQuery('')
+  })
 
   return (
     <div
@@ -230,6 +240,10 @@ export function TicketsView(props: TicketsViewProps): React.ReactElement {
           direction={state.preference.direction}
           counts={state.counts}
           myCounts={state.myCounts}
+          query={state.preference.query}
+          searchInputRef={search.inputRef}
+          showSearch={search.open}
+          onCloseSearch={search.close}
           assignedToMe={state.preference.assignedToMe}
           createdByMe={state.preference.createdByMe}
           rowFields={state.rowFields}
@@ -249,6 +263,7 @@ export function TicketsView(props: TicketsViewProps): React.ReactElement {
           onLayout={state.setLayout}
           onToggleAssigned={state.toggleAssignedToMe}
           onToggleCreated={state.toggleCreatedByMe}
+          onQuery={state.setQuery}
           onToggleRowField={state.toggleRowField}
           onClearMyTickets={state.clearMyTickets}
           onToggleTree={state.toggleTree}
@@ -278,6 +293,10 @@ interface SnapshotContentProps {
   readonly direction: SortDirection
   readonly counts: TicketCounts
   readonly myCounts: MyTicketCounts
+  readonly query: string
+  readonly searchInputRef: React.RefObject<HTMLInputElement | null>
+  readonly showSearch: boolean
+  readonly onCloseSearch: () => void
   readonly assignedToMe: boolean
   readonly createdByMe: boolean
   readonly rowFields: RowFields
@@ -292,6 +311,7 @@ interface SnapshotContentProps {
   readonly onLayout: (layout: TicketLayout) => void
   readonly onToggleAssigned: () => void
   readonly onToggleCreated: () => void
+  readonly onQuery: (query: string) => void
   readonly onToggleRowField: (field: RowField) => void
   readonly onClearMyTickets: () => void
   readonly onToggleTree: (ref: string) => void
@@ -338,6 +358,11 @@ function SnapshotContent(props: SnapshotContentProps): React.ReactElement {
         snapshot={props.snapshot}
         visible={props.visible}
         rows={props.rows}
+        query={props.query}
+        searchInputRef={props.searchInputRef}
+        showSearch={props.showSearch}
+        onCloseSearch={props.onCloseSearch}
+        onQuery={props.onQuery}
         onToggleTree={props.onToggleTree}
         ticketCount={props.ticketCount}
         injected={props.injected}
@@ -421,6 +446,15 @@ function TicketRows(props: {
   readonly snapshot: WorkspaceSnapshot
   readonly visible: readonly TicketSnapshot[]
   readonly rows: readonly TreeRow[] | undefined
+  /** 关键词搜索词；空串表示不搜索。 */
+  readonly query: string
+  /** 搜索框的输入节点；面板快捷键聚焦它。 */
+  readonly searchInputRef: React.RefObject<HTMLInputElement | null>
+  /** 搜索框是否显示；默认隐藏，快捷键或已保存的搜索词让它出现。 */
+  readonly showSearch: boolean
+  /** 清空搜索词并收起搜索框。 */
+  readonly onCloseSearch: () => void
+  readonly onQuery: (query: string) => void
   readonly onToggleTree: (ref: string) => void
   readonly ticketCount: number
   readonly injected: string | null
@@ -447,6 +481,16 @@ function TicketRows(props: {
           {t('tickets.loaded', { loaded: props.snapshot.loaded, total: props.snapshot.total })}
           {more.capped ? t('tickets.loadedCapped') : ''}
         </span>
+        {props.showSearch ? (
+          <div style={SEARCH_INLINE_STYLE}>
+            <SearchControl
+              query={props.query}
+              onQuery={props.onQuery}
+              inputRef={props.searchInputRef}
+              onClose={props.onCloseSearch}
+            />
+          </div>
+        ) : null}
         {props.layoutControl}
       </div>
       {props.notes}
