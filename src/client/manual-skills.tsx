@@ -130,6 +130,8 @@ const MENU_PANEL_STYLE: CSSProperties = {
   gap: 4,
   width: 252,
   maxHeight: `min(70vh, ${String(MENU_MAX_HEIGHT)}px)`,
+  // 只纵向滚动；横轴必须显式关掉，否则 overflow-y:auto 会把横轴也算成 auto。
+  overflowX: 'hidden',
   overflowY: 'auto',
   padding: 6,
   border: `1px solid ${COLORS.border}`,
@@ -151,6 +153,7 @@ const MENU_HEADING_STYLE: CSSProperties = {
 const MENU_ITEM_GROUP_STYLE: CSSProperties = {
   display: 'flex',
   alignItems: 'stretch',
+  boxSizing: 'border-box',
   width: '100%',
   border: `1px solid var(--manual-skill-item-border, ${COLORS.border})`,
   borderRadius: 8,
