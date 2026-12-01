@@ -76,7 +76,7 @@ export const zh = {
   'tickets.more.scroll': '继续向下滚动加载更多',
   'tickets.more.failed': '加载更多失败：{message}',
 
-  'layout.group': '布局',
+  'list.controls': '列表显示',
   'layout.flat': '平铺',
   'layout.tree': '父子',
   'layout.flatTitle': '按当前筛选与排序平铺全部工单',
@@ -635,7 +635,7 @@ export const en: Record<MessageKey, string> = {
   'tickets.more.scroll': 'Scroll down to load more',
   'tickets.more.failed': 'Failed to load more: {message}',
 
-  'layout.group': 'Layout',
+  'list.controls': 'List display',
   'layout.flat': 'Flat',
   'layout.tree': 'Parent/child',
   'layout.flatTitle': 'Show all tickets flat, using the current filter and sort',

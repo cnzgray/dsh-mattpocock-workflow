@@ -20,16 +20,8 @@ describe('筛选胶囊的字体', () => {
           sortKey="status"
           direction="asc"
           counts={{ ready: 0, blocked: 0, closed: 0 }}
-          fields={{
-            showAuthor: true,
-            showCreatedAt: true,
-            showUpdatedAt: false,
-            showAssignees: false,
-          }}
-          assigneesAvailable
           onFilter={() => undefined}
           onSort={() => undefined}
-          onToggleField={() => undefined}
         />
         <MyTicketsBar
           viewer="cnzgray"

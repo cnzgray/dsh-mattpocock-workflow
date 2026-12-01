@@ -1,6 +1,6 @@
 /**
  * 工单行的样式：内容区与打开按钮、编号，以及元信息里的标签徽标、创建人头像与用户名、相对创建时间，
- * 还有工具栏上的行内显示配置入口与浮层。
+ * 还有行内显示配置的浮层。
  * 从 task-panel-styles 拆出来，避免面板样式文件越过 max-lines；颜色都走 DSH 主题变量。
  */
 import type { CSSProperties } from 'react'
@@ -115,6 +115,14 @@ export const AVATAR_COLORS: readonly string[] = [
   '#953800',
   '#424a53',
 ]
+
+/** 人员角色标签：创建人与分配人同时出现时，用来区分两个人员区。 */
+export const ROLE_LABEL_STYLE: CSSProperties = {
+  color: COLORS.tertiary,
+  fontSize: 11,
+  lineHeight: '18px',
+  whiteSpace: 'nowrap',
+}
 
 /** 创建人区：头像与用户名锁成一组，元信息行换行时不会被拆到两行。 */
 export const AUTHOR_GROUP_STYLE: CSSProperties = {
@@ -260,21 +268,6 @@ export const NUMBER_MARK_STYLE: CSSProperties = {
 export const DISPLAY_MENU_WRAP_STYLE: CSSProperties = {
   position: 'relative',
   display: 'inline-flex',
-}
-
-/** 图标按钮：与排序下拉同高，打开时加深底色表示浮层已展开。 */
-export const DISPLAY_MENU_TRIGGER_STYLE: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  border: `1px solid ${COLORS.border}`,
-  borderRadius: 6,
-  padding: '1px 6px',
-  color: COLORS.secondary,
-  background: COLORS.surfaceRaised,
-  cursor: 'pointer',
-  font: 'inherit',
-  lineHeight: '20px',
 }
 
 /** 浮层：贴着按钮向右下展开，盖住列表。 */

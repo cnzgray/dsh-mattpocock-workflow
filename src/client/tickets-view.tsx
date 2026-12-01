@@ -24,16 +24,18 @@ import { MoreFooter, moreStateOf, useMoreSentinel, type MoreState } from './tick
 import {
   ACTION_BAR_STYLE,
   EMPTY_STYLE,
+  ICON_SEGMENTED_STYLE,
   LIST_HEADER_STYLE,
   LOADED_STYLE,
   TREE_DEGRADED_STYLE,
   TREE_NOTE_STYLE,
 } from './task-panel-styles.ts'
+import { RowDisplayControl } from './row-display-control.tsx'
 import { SearchControl } from './search-control.tsx'
 import { SEARCH_INLINE_STYLE } from './search-control-styles.ts'
 import { useSearchShortcut } from './use-search-shortcut.ts'
 import { buildTicketTree, type TreeRow } from './ticket-tree.ts'
-import { hierarchyHintKey, LayoutControl } from './tickets-tree-controls.tsx'
+import { hierarchyHintKey, LayoutButtons } from './tickets-tree-controls.tsx'
 import { Toolbar } from './tickets-toolbar.tsx'
 import { useCollapsedTickets } from './use-collapsed-tickets.ts'
 import {
@@ -328,11 +330,8 @@ function SnapshotContent(props: SnapshotContentProps): React.ReactElement {
         sortKey={props.sortKey}
         direction={props.direction}
         counts={props.counts}
-        fields={props.rowFields}
-        assigneesAvailable={props.snapshot.backend !== 'markdown'}
         onFilter={props.onFilter}
         onSort={props.onSort}
-        onToggleField={props.onToggleRowField}
       />
       {props.snapshot.viewer === null ? null : (
         <MyTicketsBar
@@ -346,13 +345,20 @@ function SnapshotContent(props: SnapshotContentProps): React.ReactElement {
         />
       )}
       <TicketRows
-        layoutControl={
-          <LayoutControl
-            layout={props.preferenceLayout}
-            hierarchyAvailable={props.hierarchyAvailable}
-            hierarchyHint={t(hierarchyHintKey(props.snapshot))}
-            onLayout={props.onLayout}
-          />
+        headerControls={
+          <div role="group" aria-label={t('list.controls')} style={ICON_SEGMENTED_STYLE}>
+            <RowDisplayControl
+              fields={props.rowFields}
+              assigneesAvailable={props.snapshot.backend !== 'markdown'}
+              onToggleField={props.onToggleRowField}
+            />
+            <LayoutButtons
+              layout={props.preferenceLayout}
+              hierarchyAvailable={props.hierarchyAvailable}
+              hierarchyHint={t(hierarchyHintKey(props.snapshot))}
+              onLayout={props.onLayout}
+            />
+          </div>
         }
         notes={<TreeNotes {...props} />}
         snapshot={props.snapshot}
@@ -439,8 +445,8 @@ function useFocusedTicket(
 }
 
 function TicketRows(props: {
-  /** 列表头右侧的布局切换。 */
-  readonly layoutControl: React.ReactNode
+  /** 列表头右侧的显示控件组：行内显示配置与布局切换。 */
+  readonly headerControls: React.ReactNode
   /** 列表头下方的父子说明。 */
   readonly notes: React.ReactNode
   readonly snapshot: WorkspaceSnapshot
@@ -491,7 +497,7 @@ function TicketRows(props: {
             />
           </div>
         ) : null}
-        {props.layoutControl}
+        {props.headerControls}
       </div>
       {props.notes}
       <TicketList

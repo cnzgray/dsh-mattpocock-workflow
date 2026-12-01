@@ -477,6 +477,23 @@ describe('工单行的可选字段', () => {
     expect(screen.getByTestId('display-updated')).toBeTruthy()
   })
 
+  it('创建人与分配人同时显示时带角色标签，只剩一方时不加', async () => {
+    await renderRows([ticket({ ref: '#31', title: '同名的人', author: ALICE, assignees: [ALICE] })])
+
+    expect(within(rowFor('#31')).queryByTestId('ticket-author-role')).toBeNull()
+
+    openDisplayMenu()
+    fireEvent.click(screen.getByTestId('display-assignees'))
+
+    const row = rowFor('#31')
+    expect(within(row).getByTestId('ticket-assignees-role').textContent).toBe('分配人')
+    expect(within(row).getByTestId('ticket-author-role').textContent).toBe('创建人')
+
+    fireEvent.click(screen.getByTestId('display-author'))
+    expect(within(rowFor('#31')).queryByTestId('ticket-assignees-role')).toBeNull()
+    expect(within(rowFor('#31')).queryByTestId('ticket-author-role')).toBeNull()
+  })
+
   it('平铺与父子布局下都显示可选字段', async () => {
     await renderRows([ticket({ ref: '#29', title: '两种布局', author: ALICE })])
 
@@ -550,6 +567,11 @@ describe('工单行的可选字段', () => {
 
     fireEvent.click(screen.getByTestId('display-settings'))
     expect(screen.getByTestId('display-settings').getAttribute('aria-expanded')).toBe('true')
+    expect(
+      within(screen.getByRole('group', { name: '行内显示' }))
+        .getAllByRole('button')
+        .map((item) => item.textContent),
+    ).toEqual(['分配人', '创建人', '创建时间', '更新时间'])
 
     fireEvent.click(screen.getByTestId('display-updated'))
     // 切换一项后浮层仍开着，方便继续勾另一项。

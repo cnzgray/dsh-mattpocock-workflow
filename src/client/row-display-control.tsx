@@ -1,5 +1,5 @@
 /**
- * 行内显示配置：一个图标按钮，点开浮层后用两个开关决定列表行显示哪些字段。
+ * 行内显示配置：一个图标按钮，点开浮层后用四个开关决定列表行显示哪些字段。
  * 只改显示偏好，不动筛选、排序、选中票与快照请求；点外部或按 Esc 收起浮层。
  */
 import * as React from 'react'
@@ -7,11 +7,10 @@ import * as React from 'react'
 import { useI18n } from './i18n.tsx'
 import { CheckIcon, DisplaySettingsIcon } from './icons.tsx'
 import type { MessageKey } from './messages.ts'
-import { COLORS } from './task-panel-styles.ts'
+import { CHIP_STYLE, COLORS, ICON_CHIP_STYLE } from './task-panel-styles.ts'
 import {
   DISPLAY_MENU_ITEM_STYLE,
   DISPLAY_MENU_PANEL_STYLE,
-  DISPLAY_MENU_TRIGGER_STYLE,
   DISPLAY_MENU_WRAP_STYLE,
 } from './ticket-row-styles.ts'
 import type { RowField, RowFields } from './view-preference.ts'
@@ -24,16 +23,16 @@ const CHECK_STYLE: React.CSSProperties = {
 /** 未开启时保留勾的位置，开关切换时文字不左右跳。 */
 const CHECK_OFF_STYLE: React.CSSProperties = { ...CHECK_STYLE, visibility: 'hidden' }
 
-/** 浮层里的字段顺序与文案：创建信息在前，可选字段在后，与行内从左到右一致。 */
+/** 浮层里的字段顺序与列表行一致：分配人在前，创建人与时间随后。 */
 const DISPLAY_ITEMS: readonly {
   readonly field: RowField
   readonly testId: string
   readonly key: MessageKey
 }[] = [
+  { field: 'showAssignees', testId: 'display-assignees', key: 'row.showAssignees' },
   { field: 'showAuthor', testId: 'display-author', key: 'row.showAuthor' },
   { field: 'showCreatedAt', testId: 'display-created', key: 'row.showCreatedAt' },
   { field: 'showUpdatedAt', testId: 'display-updated', key: 'row.showUpdatedAt' },
-  { field: 'showAssignees', testId: 'display-assignees', key: 'row.showAssignees' },
 ]
 
 /** 行内显示配置入口：四个字段的开关，入口与浮层共用一份字段表。 */
@@ -83,7 +82,8 @@ export function RowDisplayControl(props: {
           setOpen((value) => !value)
         }}
         style={{
-          ...DISPLAY_MENU_TRIGGER_STYLE,
+          ...CHIP_STYLE,
+          ...ICON_CHIP_STYLE,
           ...(open ? { background: COLORS.surfaceActive, color: COLORS.text } : undefined),
         }}
       >

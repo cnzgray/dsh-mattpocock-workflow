@@ -38,6 +38,7 @@ import {
   CARD_OPEN_STYLE,
   LABEL_BADGE_STYLE,
   PARENT_BADGE_STYLE,
+  ROLE_LABEL_STYLE,
   ROW_AGE_STYLE,
   TICKET_EXCERPT_STYLE,
   TREE_CHILD_COUNT_STYLE,
@@ -276,6 +277,12 @@ function MetaRow(props: {
   const { ticket, row } = props
   const extra = extraLabelsOf(ticket)
   const { shown, hidden } = pickRowLabels(extra, MAX_EXTRA_LABELS)
+  // 两个人员区同时出现时只靠头像和名字无法区分谁是谁，补角色标签。
+  const showRoles =
+    props.fields.showAssignees &&
+    ticket.assignees.length > 0 &&
+    props.fields.showAuthor &&
+    ticket.author !== null
 
   return (
     <span style={CARD_META_STYLE}>
@@ -308,10 +315,10 @@ function MetaRow(props: {
         </span>
       ) : null}
       {props.fields.showAssignees && ticket.assignees.length > 0 ? (
-        <AssigneeMeta assignees={ticket.assignees} />
+        <AssigneeMeta assignees={ticket.assignees} showRole={showRoles} />
       ) : null}
       {props.fields.showAuthor && ticket.author !== null ? (
-        <AuthorMeta author={ticket.author} />
+        <AuthorMeta author={ticket.author} showRole={showRoles} />
       ) : null}
       <TimeMeta
         createdAt={ticket.createdAt}
@@ -325,7 +332,11 @@ function MetaRow(props: {
 }
 
 /** 分配人区：头像 + 名字，最多两个，其余折成 `+N`；没有头像时退回首字母色块。 */
-function AssigneeMeta(props: { readonly assignees: readonly TicketAuthor[] }): React.ReactElement {
+function AssigneeMeta(props: {
+  readonly assignees: readonly TicketAuthor[]
+  /** 创建人也在同一行时，标出这一组是分配人。 */
+  readonly showRole: boolean
+}): React.ReactElement {
   const { t } = useI18n()
   const separator = t('row.assigneesSeparator')
   const all = props.assignees.map((author) => authorName(author)).join(separator)
@@ -340,6 +351,11 @@ function AssigneeMeta(props: { readonly assignees: readonly TicketAuthor[] }): R
       title={t('row.assigneesTitle', { names: all })}
       style={ASSIGNEE_GROUP_STYLE}
     >
+      {props.showRole ? (
+        <span data-testid="ticket-assignees-role" aria-hidden="true" style={ROLE_LABEL_STYLE}>
+          {t('row.showAssignees')}
+        </span>
+      ) : null}
       {shown.map((author) => (
         <span key={author.login} style={ASSIGNEE_PERSON_STYLE}>
           <TicketAvatar author={author} role="assignee" testId="ticket-assignee-avatar" />
@@ -362,7 +378,11 @@ function AssigneeMeta(props: { readonly assignees: readonly TicketAuthor[] }): R
 }
 
 /** 创建人：头像与用户名锁成一组；时间区独立，没有创建人的行也能显示更新时间。 */
-function AuthorMeta(props: { readonly author: TicketAuthor }): React.ReactElement {
+function AuthorMeta(props: {
+  readonly author: TicketAuthor
+  /** 分配人也在同一行时，标出这一组是创建人。 */
+  readonly showRole: boolean
+}): React.ReactElement {
   const { t } = useI18n()
   const { author } = props
   const name = authorName(author)
@@ -370,6 +390,11 @@ function AuthorMeta(props: { readonly author: TicketAuthor }): React.ReactElemen
 
   return (
     <span data-testid="ticket-author-group" style={AUTHOR_GROUP_STYLE}>
+      {props.showRole ? (
+        <span data-testid="ticket-author-role" aria-hidden="true" style={ROLE_LABEL_STYLE}>
+          {t('row.showAuthor')}
+        </span>
+      ) : null}
       <TicketAvatar author={author} />
       <span data-testid="ticket-author" title={full} style={AUTHOR_NAME_STYLE}>
         {name}

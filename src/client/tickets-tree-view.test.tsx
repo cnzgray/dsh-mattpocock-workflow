@@ -469,3 +469,26 @@ describe('切换布局不发请求', () => {
     expect(more).not.toHaveBeenCalled()
   })
 })
+
+describe('列表头的显示控件', () => {
+  it('行内显示入口与布局切换同组，排在左侧，且不再出现在工具栏', async () => {
+    renderView(fakeClient(snapshot()))
+    await screen.findAllByTestId('ticket-row')
+
+    const group = screen.getByRole('group', { name: '列表显示' })
+    const display = screen.getByTestId('display-settings')
+    const flat = screen.getByTestId('layout-flat')
+
+    expect(group.contains(display)).toBe(true)
+    expect(group.contains(flat)).toBe(true)
+    expect(display.compareDocumentPosition(flat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('tickets-toolbar').contains(display)).toBe(false)
+
+    const displayStyle = getComputedStyle(display)
+    const flatStyle = getComputedStyle(flat)
+    expect(displayStyle.width).not.toBe('')
+    expect(displayStyle.height).not.toBe('')
+    expect(displayStyle.width).toBe(flatStyle.width)
+    expect(displayStyle.height).toBe(flatStyle.height)
+  })
+})
