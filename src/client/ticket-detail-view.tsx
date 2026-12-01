@@ -27,10 +27,9 @@ import { backendLabel } from './backend-label.ts'
 import { errorText } from './error-text.ts'
 import { ChevronLeftIcon } from './icons.tsx'
 import { useI18n } from './i18n.tsx'
-import type { InjectionTarget, PromptInjection } from './injection.ts'
+import type { PromptInjection } from './injection.ts'
+import { ManualSkillsMenu } from './manual-skills.tsx'
 import type { PanelClient } from './rpc.ts'
-import { SkillActionBadge } from './skill-action-badge.tsx'
-import { actionBadgeLabel, actionHint } from './skill-action-text.ts'
 import {
   BACKEND_BADGE_STYLE,
   BUTTON_STYLE,
@@ -40,12 +39,12 @@ import {
 } from './task-panel-styles.ts'
 import {
   BlockersSection,
-  BlockersToggle,
   blockerItems,
   findSnapshotTicket,
   type BlockerItem,
 } from './ticket-blockers.tsx'
 import { DeleteConfirm, MoreMenu } from './ticket-delete.tsx'
+import { TicketHeaderAction } from './ticket-header-action.tsx'
 import {
   CopyFailure,
   HeaderActions,
@@ -139,7 +138,10 @@ export function TicketDetailView(props: TicketDetailViewProps): React.ReactEleme
     deletion,
   } = useDetailViewState(props)
   const options = useTicketOptions(client, workspaceRoot, detail?.capabilities.labels === true)
-  const { injected, notice, onSkillAction } = useTicketActions(workspaceRoot, props.injection)
+  const { injected, notice, inject, onSkillAction } = useTicketActions(
+    workspaceRoot,
+    props.injection,
+  )
   const link = useCopyLink(detail?.url ?? null, t)
   const { busy, refreshDisabled, onRefresh } = refreshControls(request, {
     onRefreshSnapshot: props.onRefreshSnapshot,
@@ -160,6 +162,9 @@ export function TicketDetailView(props: TicketDetailViewProps): React.ReactEleme
           injection={props.injection}
           onSkillAction={onSkillAction}
         />
+        {detail !== null && detail.state === 'open' ? (
+          <ManualSkillsMenu refText={ref} injection={props.injection} onInject={inject} />
+        ) : null}
         {detail === null ? null : (
           <HeaderActions
             detail={detail}
@@ -304,41 +309,6 @@ function DetailStage(props: {
     <div data-testid="detail-loading" style={EMPTY_STYLE}>
       {t('detail.loading')}
     </div>
-  )
-}
-
-/** 头部的技能按钮，或被阻塞且有阻塞引用时的「阻塞 N」disclosure。 */
-function TicketHeaderAction(props: {
-  readonly ticket: TicketSnapshot | null
-  readonly canExpandBlockers: boolean
-  readonly expanded: boolean
-  readonly onToggleBlockers: () => void
-  readonly injected: string | null
-  readonly injection: PromptInjection
-  readonly onSkillAction: (ticket: TicketSnapshot, target: InjectionTarget) => void
-}): React.ReactElement | null {
-  const { t } = useI18n()
-  const { ticket } = props
-  if (ticket === null) return null
-
-  if (props.canExpandBlockers) {
-    return (
-      <BlockersToggle
-        label={actionBadgeLabel(ticket, t)}
-        hint={actionHint(ticket, t)}
-        expanded={props.expanded}
-        onToggle={props.onToggleBlockers}
-      />
-    )
-  }
-
-  return (
-    <SkillActionBadge
-      ticket={ticket}
-      injected={props.injected === ticket.ref && ticket.skillAction !== 'none'}
-      injection={props.injection}
-      onSkillAction={props.onSkillAction}
-    />
   )
 }
 

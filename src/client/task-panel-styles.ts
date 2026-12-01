@@ -527,6 +527,16 @@ export const CARD_ACTION_BADGE_STYLE: CSSProperties = {
   marginTop: -1,
 }
 
+/** 行右列：自动技能徽标在上，手动技能触发器在下，整体靠右。 */
+export const CARD_ACTION_COLUMN_STYLE: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-end',
+  gap: 2,
+  justifySelf: 'end',
+  minWidth: 0,
+}
+
 /**
  * 可点的技能徽标：形状换成面板里通用的按钮（6px 圆角、12px、22px 高），
  * 和状态/分类标签的圆环拉开距离。底色与描边由样式表按 currentColor 调出，
@@ -576,20 +586,29 @@ export const PANEL_SHEET = `
 [data-anvil-panel] [data-hover="card"]:hover { border-color: ${COLORS.borderStrong}; background: rgba(128, 128, 128, 0.06); }
 [data-anvil-panel] [data-hover="primary"]:not(:disabled):hover { filter: brightness(1.08); }
 [data-anvil-panel] [data-hover="secondary"]:not(:disabled):hover { background: color-mix(in srgb, ${COLORS.error} 8%, transparent); }
-[data-anvil-panel] [data-hover="action"] { border-color: color-mix(in srgb, currentColor 30%, transparent); background: color-mix(in srgb, currentColor 12%, transparent); }
-[data-anvil-panel] [data-hover="action"]:not(:disabled):not([data-injected="true"]):hover { border-color: color-mix(in srgb, currentColor 55%, transparent); background: color-mix(in srgb, currentColor 20%, transparent); }
-[data-anvil-panel] [data-hover="action"]:not(:disabled):active { border-color: color-mix(in srgb, currentColor 65%, transparent); background: color-mix(in srgb, currentColor 28%, transparent); }
-[data-anvil-panel] [data-hover="action"][data-injected="true"]:not(:disabled) { border-color: color-mix(in srgb, currentColor 55%, transparent); background: color-mix(in srgb, currentColor 20%, transparent); }
-[data-anvil-panel] [data-hover="action"]:disabled { border-color: ${COLORS.border}; background: transparent; }
+[data-anvil-panel] [data-hover="action"] { transition: background-color 120ms ease-out, border-color 120ms ease-out; border-color: color-mix(in srgb, currentColor 30%, transparent); background-color: color-mix(in srgb, currentColor 12%, transparent); }
+[data-anvil-panel] [data-hover="action"]:not(:disabled):not([data-injected="true"]):hover { border-color: color-mix(in srgb, currentColor 60%, transparent); background-color: color-mix(in srgb, currentColor 24%, transparent); }
+[data-anvil-panel] [data-hover="action"]:not(:disabled):active { border-color: color-mix(in srgb, currentColor 65%, transparent); background-color: color-mix(in srgb, currentColor 28%, transparent); }
+[data-anvil-panel] [data-hover="action"][data-injected="true"]:not(:disabled) { border-color: color-mix(in srgb, currentColor 55%, transparent); background-color: color-mix(in srgb, currentColor 20%, transparent); }
+[data-anvil-panel] [data-hover="action"]:disabled { border-color: ${COLORS.border}; background-color: transparent; }
 /* 分裂动作的两半一起响应悬停，缝里不会出现一半亮一半暗。 */
 [data-anvil-panel] [data-split-group]:has(> [data-hover="primary"]:not(:disabled):hover) > [data-hover="primary"]:not(:disabled) { filter: brightness(1.08); }
 [data-anvil-panel] [data-split-group]:has(> [data-hover="secondary"]:not(:disabled):hover) > [data-hover="secondary"]:not(:disabled) { background: color-mix(in srgb, ${COLORS.error} 8%, transparent); }
-[data-anvil-panel] [data-split-group]:has(> [data-hover="action"]:not(:disabled):hover) > [data-hover="action"]:not(:disabled) { border-color: color-mix(in srgb, currentColor 55%, transparent); background: color-mix(in srgb, currentColor 20%, transparent); }
+[data-anvil-panel] [data-split-group]:has(> [data-hover="action"]:not(:disabled):hover) > [data-hover="action"]:not(:disabled) { border-color: color-mix(in srgb, currentColor 60%, transparent); background-color: color-mix(in srgb, currentColor 24%, transparent); }
+[data-anvil-panel] [data-split-group] > button:last-child svg { transition: transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+[data-anvil-panel] [data-split-group] > button:last-child:hover:not(:disabled) svg, [data-anvil-panel] [data-split-group]:has(> [data-hover="action"]:not(:disabled):hover) > button:last-child svg { transform: translate(1px, -1px); }
+[data-anvil-panel] [data-manual-skill-trigger]:hover:not(:disabled) [data-manual-skill-chevron] { transform: translateY(1px); }
 [data-anvil-panel] [data-hover="link"]:hover { text-decoration: underline; }
 [data-anvil-panel] a:focus { outline: none; }
 [data-anvil-panel] a:focus-visible { outline: 2px solid ${COLORS.accent}; outline-offset: 1px; border-radius: 2px; }
+/* 手动技能浮层：一次短的展开动效，方向跟随上下展开。 */
+@keyframes manual-skill-menu-in { from { opacity: 0; transform: translateY(-3px) scale(0.98); } to { opacity: 1; transform: none; } } @keyframes manual-skill-menu-in-up { from { opacity: 0; transform: translateY(3px) scale(0.98); } to { opacity: 1; transform: none; } }
+[data-anvil-panel] [data-manual-skill-menu] { animation: manual-skill-menu-in 120ms cubic-bezier(0.2, 0.8, 0.2, 1); transform-origin: top right; }
+[data-anvil-panel] [data-manual-skill-menu][data-side="up"] { animation-name: manual-skill-menu-in-up; transform-origin: bottom right; }
+[data-anvil-panel] [data-manual-skill-item], [data-anvil-panel] [data-manual-skill-item] > button, [data-anvil-panel] [data-manual-skill-item] > button > span:last-child { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, transform 120ms ease-out, opacity 120ms ease-out; }
+[data-anvil-panel] [data-manual-skill-item]:has(> button:not(:disabled):hover) { --manual-skill-item-bg: color-mix(in srgb, ${COLORS.accent} 8%, transparent); --manual-skill-item-border: ${COLORS.accent}; --manual-skill-item-icon: ${COLORS.accent}; --manual-skill-item-icon-transform: translateX(2px); }
 ${MARKDOWN_SHEET}
-@media (prefers-reduced-motion: reduce) { [data-anvil-panel] button, [data-anvil-panel] [data-hover="card"], [data-anvil-panel] input { transition: none; } }
+@media (prefers-reduced-motion: reduce) { [data-anvil-panel] button, [data-anvil-panel] [data-manual-skill-item], [data-anvil-panel] [data-manual-skill-menu] button, [data-anvil-panel] [data-manual-skill-menu] button > span:last-child, [data-anvil-panel] [data-hover="action"], [data-anvil-panel] [data-hover="card"], [data-anvil-panel] input, [data-anvil-panel] [data-manual-skill-menu], [data-anvil-panel] [data-manual-skill-chevron], [data-anvil-panel] [data-split-group] > button:last-child svg { transition: none; animation: none; } }
 `
 
 export const ERROR_STYLE: CSSProperties = {

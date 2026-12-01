@@ -12,6 +12,7 @@ import { FLOW_COMMANDS } from '../protocol/flow.ts'
 import { HELP_DIAGRAMS, type HelpDiagram, type HelpNode } from './help-flow.ts'
 import { useI18n } from './i18n.tsx'
 import type { Translate } from './i18n-runtime.ts'
+import { ManualSkillsHelp } from './manual-skills.tsx'
 import {
   BUTTON_STYLE,
   CHIP_ACTIVE_STYLE,
@@ -152,6 +153,7 @@ export function HelpView(props: HelpViewProps): React.ReactElement {
             <Legend />
           </div>
         )}
+        <ManualSkillsHelp />
       </div>
     </div>
   )

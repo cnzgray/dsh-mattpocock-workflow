@@ -271,6 +271,7 @@ export function TicketsView(props: TicketsViewProps): React.ReactElement {
           onToggleTree={state.toggleTree}
           onPick={props.onOpenTicket}
           onSkillAction={state.onSkillAction}
+          onInject={state.inject}
         />
       ) : state.phase === 'loading' ? (
         <div data-testid="loading" style={EMPTY_STYLE}>
@@ -319,6 +320,7 @@ interface SnapshotContentProps {
   readonly onToggleTree: (ref: string) => void
   readonly onPick: (ticket: TicketSnapshot) => void
   readonly onSkillAction: (ticket: TicketSnapshot, target: InjectionTarget) => void
+  readonly onInject: TicketActionsState['inject']
 }
 
 function SnapshotContent(props: SnapshotContentProps): React.ReactElement {
@@ -379,6 +381,7 @@ function SnapshotContent(props: SnapshotContentProps): React.ReactElement {
         more={props.more}
         onPick={props.onPick}
         onSkillAction={props.onSkillAction}
+        onInject={props.onInject}
       />
     </>
   )
@@ -471,6 +474,7 @@ function TicketRows(props: {
   readonly more: MoreState
   readonly onPick: (ticket: TicketSnapshot) => void
   readonly onSkillAction: (ticket: TicketSnapshot, target: InjectionTarget) => void
+  readonly onInject: TicketActionsState['inject']
 }): React.ReactElement {
   const { t } = useI18n()
   const { more } = props
@@ -512,6 +516,7 @@ function TicketRows(props: {
         fields={props.fields}
         onPick={props.onPick}
         onSkillAction={props.onSkillAction}
+        onInject={props.onInject}
         footer={more.available ? <MoreFooter state={more} sentinel={sentinel} /> : null}
       />
     </>

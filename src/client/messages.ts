@@ -553,6 +553,21 @@ export const zh = {
   'help.note.closeAfterMerge': '改动合并之后判断',
   'help.note.ticketClosed': '票已关闭',
 
+  'manualSkill.title': '手动技能（不自动推荐）',
+  'manualSkill.help.intro':
+    '面板只在能从标签或阶段推导时推荐技能。下面这些取决于当前问题，由你决定何时触发；在工单行或工单详情头部的「手动技能」菜单里选一项：左侧把手势和工单引用填进当前会话，右侧用同一段提示词开新会话。',
+  'manualSkill.research':
+    '需要外部依据（官方文档、API 行为、同类实现）才能决定做法时，先查证并把带出处的结论整理成仓库里的 Markdown。',
+  'manualSkill.codebaseDesign':
+    '实现前要定模块落点、接口形状或 seam 时，先用深模块词汇把设计讲清楚，再动手。',
+  'manualSkill.prototype':
+    '状态模型、业务逻辑或交互外观在纸上定不下来时，先写一个可丢弃的原型，用一个能运行或能看见的答案再讨论。',
+  'manualSkill.fill': '填入当前会话：{prompt}',
+  'manualSkill.newSession': '在新会话中填入：{prompt}',
+  'manualSkill.label': '手动技能',
+  'manualSkill.menuHint': '按当前问题选择',
+  'manualSkill.triggerHint': '面板不自动推荐；按当前问题选择要填入的技能手势',
+
   'prompt.slot.symptom': '现象：',
   'prompt.slot.steps': '复现步骤：',
   'prompt.slot.expected': '预期行为：',
@@ -1154,6 +1169,21 @@ export const en: Record<MessageKey, string> = {
   'help.note.merged': 'merged',
   'help.note.closeAfterMerge': 'decide after the change is merged',
   'help.note.ticketClosed': 'ticket closed',
+
+  'manualSkill.title': 'Manual skills (not auto-recommended)',
+  'manualSkill.help.intro':
+    'The panel only recommends skills it can derive from labels or phases. The ones below depend on the question at hand; you decide when to reach for them. Pick one from the "Manual skills" menu in a row or in the ticket detail header: the left fills the gesture plus ticket reference into the current session; the right starts a new session with the same prompt.',
+  'manualSkill.research':
+    'When the decision needs outside evidence (official docs, API behavior, a comparable implementation), research first and keep the cited findings as Markdown in the repo.',
+  'manualSkill.codebaseDesign':
+    'When module placement, interface shape or a seam has to be settled before implementing, design it with the deep-module vocabulary first.',
+  'manualSkill.prototype':
+    'When a state model, business logic or UI cannot be settled on paper, build a throwaway prototype for an answer you can run or see.',
+  'manualSkill.fill': 'Fill into the current session: {prompt}',
+  'manualSkill.newSession': 'Fill into a new session: {prompt}',
+  'manualSkill.label': 'Manual skills',
+  'manualSkill.menuHint': 'Pick by the question',
+  'manualSkill.triggerHint': 'Not auto-recommended; pick the skill gesture that fits the question',
 
   'prompt.slot.symptom': 'Symptom:',
   'prompt.slot.steps': 'Steps to reproduce:',

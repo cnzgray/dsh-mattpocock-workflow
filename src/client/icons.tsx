@@ -283,3 +283,50 @@ export function TreeListIcon(): React.ReactElement {
     </svg>
   )
 }
+
+/** 手动技能入口的星形图标：四角星加一颗小星，表示按场景自选的技能组。 */
+export function SparklesIcon(): React.ReactElement {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      style={{ flex: 'none' }}
+    >
+      <path
+        d="M6.5 2.1c.5 2.4 1.6 3.5 4 4-2.4.5-3.5 1.6-4 4-.5-2.4-1.6-3.5-4-4 2.4-.5 3.5-1.6 4-4Z"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 9.4c.25 1.25.8 1.8 2.05 2.05-1.25.25-1.8.8-2.05 2.05-.25-1.25-.8-1.8-2.05-2.05 1.25-.25 1.8-.8 2.05-2.05Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
+}
+
+/** 菜单触发器的小箭头：展开时旋转朝上。 */
+export function ChevronDownIcon(): React.ReactElement {
+  return (
+    <svg
+      width="10"
+      height="10"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      style={{ flex: 'none' }}
+    >
+      <path
+        d="m4 6 4 4 4-4"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}

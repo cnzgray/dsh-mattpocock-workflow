@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
 import { SKILL_ACTION_SKILLS } from '../protocol/env-check.ts'
-import { DIRECT_SPEC_ENTRY, FLOW_COMMANDS, INTAKE_COMMANDS } from '../protocol/flow.ts'
+import {
+  DIRECT_SPEC_ENTRY,
+  FLOW_COMMANDS,
+  INTAKE_COMMANDS,
+  MANUAL_SKILL_IDS,
+  MANUAL_SKILLS,
+} from '../protocol/flow.ts'
 import { builtinZhTranslate } from './i18n-runtime.ts'
 import {
+  manualSkillPrompt,
   newBugPrompt as newBugPromptWithT,
   newFeaturePrompt as newFeaturePromptWithT,
   newSpecPrompt as newSpecPromptWithT,
@@ -115,5 +122,19 @@ describe('面板直达规格提示词', () => {
     const text = newSpecPrompt()
     expect(text).not.toContain('当前阶段')
     expect(text).not.toContain('跟踪器')
+  })
+})
+
+describe('手动技能提示词', () => {
+  it('只有手势和工单引用，适用场景由用户自己判断', () => {
+    expect(manualSkillPrompt('research', '#12')).toBe('/research #12')
+    expect(manualSkillPrompt('codebaseDesign', '#12')).toBe('/codebase-design #12')
+    expect(manualSkillPrompt('prototype', '#12')).toBe('/prototype #12')
+  })
+
+  it('手势来自流程定义，DSH 发送时能加载对应技能', () => {
+    for (const id of MANUAL_SKILL_IDS) {
+      expect(gestures(manualSkillPrompt(id, '#12'))).toEqual([MANUAL_SKILLS[id].name])
+    }
   })
 })

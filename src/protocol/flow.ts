@@ -132,3 +132,26 @@ export const DIRECT_SPEC_ENTRY = {
   command: 'toSpec',
   slots: ['description'],
 } as const satisfies PromptEntry
+
+/**
+ * 面板不自动推荐的技能：它们的触发取决于当前问题本身，无法从标签、状态或阶段交接推导，
+ * 只能由用户自己判断该不该用。自动推荐只覆盖 `triage` / `implement` / `diagnose`
+ * 与入池后的 `triage`、`to-spec`、`grill-with-docs`、`wayfinder`；这里列的是另外一类，
+ * 由帮助页目录与开放工单的详情动作行提供手势入口。
+ */
+export interface ManualSkill {
+  readonly name: string
+}
+
+/** 手动技能 id；顺序即帮助页与工单详情的展示顺序。 */
+export const MANUAL_SKILL_IDS = ['research', 'codebaseDesign', 'prototype'] as const
+
+/** 手动技能 id 的联合类型。 */
+export type ManualSkillId = (typeof MANUAL_SKILL_IDS)[number]
+
+/** 三个手动技能的技能名；展示文案在界面词典里，协议只定义技能手势。 */
+export const MANUAL_SKILLS = {
+  research: { name: PANEL_SKILLS.research },
+  codebaseDesign: { name: PANEL_SKILLS.codebaseDesign },
+  prototype: { name: PANEL_SKILLS.prototype },
+} as const satisfies Record<ManualSkillId, ManualSkill>

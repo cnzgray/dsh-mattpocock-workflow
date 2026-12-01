@@ -19,6 +19,8 @@ import {
   DIRECT_SPEC_ENTRY,
   FLOW_COMMANDS,
   INTAKE_COMMANDS,
+  MANUAL_SKILLS,
+  type ManualSkillId,
   type PromptEntry,
   type PromptSlotId,
 } from '../protocol/flow.ts'
@@ -46,6 +48,19 @@ export interface TicketPromptTarget {
 export function ticketPrompt(ticket: TicketPromptTarget): string | null {
   if (ticket.skillAction === 'none') return null
   return `/${SKILL_ACTION_SKILLS[ticket.skillAction]} ${ticket.ref}`
+}
+
+/**
+ * 手动技能提示词：手势加这张票的引用。
+ *
+ * 与工单技能徽标同一条约定：只给手势和引用，步骤由技能正文负责。
+ * 这类技能不由面板推导，用户按当前问题自己决定是否触发。
+ * @param skill - 手动技能 id。
+ * @param ref - 工单引用。
+ * @returns 填入输入框的提示词。
+ */
+export function manualSkillPrompt(skill: ManualSkillId, ref: string): string {
+  return `/${MANUAL_SKILLS[skill].name} ${ref}`
 }
 
 /** 槽位 id 到词典键：提示词只翻译引导标签，技能手势与命令名保持原样。 */

@@ -779,6 +779,55 @@ describe('详情缓存', () => {
   })
 })
 
+describe('手动技能菜单', () => {
+  it('详情头部在关闭按钮前提供手动技能菜单，点击填入手势与引用', async () => {
+    const injectDraft = vi.fn(() => 'filled' as const)
+    renderView(fakeBackend().client, { injection: fakeInjection({ inject: injectDraft }) })
+
+    await screen.findByTestId('detail-title')
+    const trigger = screen.getByTestId('manual-skills-trigger')
+    expect(trigger.closest('header')).not.toBeNull()
+    expect(trigger.parentElement?.nextElementSibling).toBe(element('detail-state-toggle'))
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    // 正文里不再有另一排手势小块，入口只有头部这一处。
+    expect(screen.queryByTestId('detail-manual-skills')).toBeNull()
+
+    fireEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(screen.getByTestId('row-manual-skill-research'))
+
+    expect(injectDraft).toHaveBeenCalledWith('/research #25', 'current-session')
+    expect(screen.queryByTestId('row-manual-skill-research')).toBeNull()
+    await screen.findByTestId('inject-notice')
+    expect(element('inject-notice').textContent).toContain('已填入')
+  })
+
+  it('没有可用会话时菜单项禁用并说明原因', async () => {
+    const injectDraft = vi.fn(() => 'filled' as const)
+    renderView(fakeBackend().client, {
+      injection: fakeInjection({ canInjectCurrent: false, inject: injectDraft }),
+    })
+
+    await screen.findByTestId('detail-title')
+    fireEvent.click(screen.getByTestId('manual-skills-trigger'))
+    const research = screen.getByTestId<HTMLButtonElement>('row-manual-skill-research')
+    expect(research.disabled).toBe(true)
+    expect(screen.getByTestId('manual-skills-trigger').parentElement?.textContent).toContain(
+      '没有可用会话',
+    )
+
+    fireEvent.click(research)
+    expect(injectDraft).not.toHaveBeenCalled()
+  })
+
+  it('已关闭的工单不提供手动技能菜单', async () => {
+    renderView(fakeBackend(detail({ state: 'closed' })).client)
+
+    await screen.findByTestId('detail-title')
+    expect(screen.queryByTestId('manual-skills-trigger')).toBeNull()
+  })
+})
+
 function optionNames(kind: 'label' | 'assignee'): (string | null)[] {
   return screen
     .queryAllByTestId(`${kind}-option`)

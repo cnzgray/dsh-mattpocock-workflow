@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import * as React from 'react'
 
-import { FLOW_COMMANDS } from '../protocol/flow.ts'
+import { FLOW_COMMANDS, MANUAL_SKILL_IDS, MANUAL_SKILLS } from '../protocol/flow.ts'
 import { HELP_DIAGRAMS } from './help-flow.ts'
 import { builtinZhTranslate } from './i18n-runtime.ts'
 import { panelProps, rowRefs } from './task-panel-test-support.ts'
@@ -220,5 +220,35 @@ describe('直达规格场景', () => {
 
     expect(panel.textContent).toContain('规格够小就直接实现')
     expect(panel.textContent).toContain('需要拆成多张票才走 to-tickets')
+  })
+})
+
+describe('手动技能目录', () => {
+  const HINT_KEYS = {
+    research: 'manualSkill.research',
+    codebaseDesign: 'manualSkill.codebaseDesign',
+    prototype: 'manualSkill.prototype',
+  } as const
+
+  it('列出手面板不自动推荐、由用户自己判断的技能与各自的适用场景', async () => {
+    render(<TaskPanel {...panelProps()} />)
+    await screen.findAllByTestId('ticket-row')
+    await openHelp()
+
+    const catalog = screen.getByTestId('manual-skills-help')
+    const rows = [...catalog.querySelectorAll('[data-manual-skill]')]
+    expect(rows.map((row) => row.getAttribute('data-manual-skill'))).toEqual(
+      MANUAL_SKILL_IDS.map((id) => MANUAL_SKILLS[id].name),
+    )
+
+    for (const id of MANUAL_SKILL_IDS) {
+      const row = catalog.querySelector(`[data-manual-skill="${MANUAL_SKILLS[id].name}"]`)
+      expect(row?.textContent).toContain(`/${MANUAL_SKILLS[id].name}`)
+      expect(row?.textContent).toContain(builtinZhTranslate(HINT_KEYS[id]))
+    }
+
+    // 说明为什么这些技能不在自动推荐里，以及在哪里触发。
+    expect(catalog.textContent).toContain('标签或阶段')
+    expect(catalog.textContent).toContain('工单详情')
   })
 })

@@ -215,6 +215,22 @@ function reasonFor(ref: string): HTMLElement {
   return badge
 }
 
+function manualTriggerFor(ref: string): HTMLButtonElement {
+  const trigger = screen
+    .queryAllByTestId<HTMLButtonElement>('manual-skills-trigger')
+    .find((item) => item.getAttribute('data-ref') === ref)
+  if (trigger === undefined) throw new Error(`缺少 ${ref} 的手动技能入口`)
+  return trigger
+}
+
+function manualItemFor(ref: string, skill: string): HTMLButtonElement {
+  const item = screen
+    .queryAllByTestId<HTMLButtonElement>(`row-manual-skill-${skill}`)
+    .find((node) => node.getAttribute('data-ref') === ref)
+  if (item === undefined) throw new Error(`缺少 ${ref} 的 ${skill} 菜单项`)
+  return item
+}
+
 describe('工单行的技能徽标', () => {
   it('可接的需求显示 implement 徽标，点徽标填入实现提示词', async () => {
     const injectDraft = vi.fn<(text: string, target: InjectionTarget) => InjectionOutcome>(
@@ -373,5 +389,87 @@ describe('工单行的技能徽标', () => {
     fireEvent.click(badgeFor('#13'))
     expect(badgeFor('#13').getAttribute('data-injected')).toBe('true')
     expect(badgeFor('#10').getAttribute('data-injected')).toBeNull()
+  })
+})
+
+describe('工单行的手动技能', () => {
+  it('开放工单给出手动技能菜单，点击填入手势与引用且不打开详情', async () => {
+    const injectDraft = vi.fn<(text: string, target: InjectionTarget) => InjectionOutcome>(
+      () => 'filled',
+    )
+    const onOpenTicket = vi.fn<(ticket: TicketSnapshot) => void>()
+    renderView({ injection: fakeInjection({ inject: injectDraft }), onOpenTicket })
+    await screen.findAllByTestId('ticket-row')
+
+    const trigger = manualTriggerFor('#10')
+    expect(trigger.textContent).toBe('手动技能')
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryAllByTestId('row-manual-skill-research')).toHaveLength(0)
+
+    fireEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    const research = manualItemFor('#10', 'research')
+    expect(research.textContent).toContain('/research')
+    expect(research.textContent).toContain('外部依据')
+    expect(research.title).toContain('官方文档')
+    expect(manualItemFor('#10', 'codebase-design').textContent).toContain('模块落点')
+    expect(manualItemFor('#10', 'prototype').textContent).toContain('原型')
+    expect(manualTriggerFor('#10').parentElement?.textContent).toContain('按当前问题选择')
+
+    fireEvent.click(research)
+    expect(injectDraft).toHaveBeenCalledWith('/research #10', 'current-session')
+    expect(onOpenTicket).not.toHaveBeenCalled()
+    expect(screen.queryAllByTestId('row-manual-skill-research')).toHaveLength(0)
+  })
+
+  it('菜单项右侧用同一段提示词开新会话', async () => {
+    const injectDraft = vi.fn<(text: string, target: InjectionTarget) => InjectionOutcome>(
+      () => 'requested',
+    )
+    renderView({ injection: fakeInjection({ inject: injectDraft }) })
+    await screen.findAllByTestId('ticket-row')
+
+    fireEvent.click(manualTriggerFor('#10'))
+    const newSession = screen.getByTestId<HTMLButtonElement>(
+      'row-manual-skill-research-new-session',
+    )
+    expect(newSession.disabled).toBe(false)
+    expect(newSession.title).toContain('新会话')
+
+    fireEvent.click(newSession)
+    expect(injectDraft).toHaveBeenCalledWith('/research #10', 'new-session')
+    expect(screen.queryAllByTestId('row-manual-skill-research')).toHaveLength(0)
+  })
+
+  it('已关闭的工单没有手动技能入口', async () => {
+    renderView()
+    await screen.findAllByTestId('ticket-row')
+    fireEvent.click(screen.getByTestId('filter-all'))
+
+    expect(
+      screen
+        .queryAllByTestId('manual-skills-trigger')
+        .some((item) => item.getAttribute('data-ref') === '#14'),
+    ).toBe(false)
+    expect(manualTriggerFor('#10')).toBeTruthy()
+  })
+
+  it('没有可用会话时菜单项禁用并说明原因，Esc 收起菜单', async () => {
+    const injectDraft = vi.fn<(text: string, target: InjectionTarget) => InjectionOutcome>(
+      () => 'filled',
+    )
+    renderView({ injection: fakeInjection({ canInjectCurrent: false, inject: injectDraft }) })
+    await screen.findAllByTestId('ticket-row')
+
+    fireEvent.click(manualTriggerFor('#10'))
+    const research = manualItemFor('#10', 'research')
+    expect(research.disabled).toBe(true)
+    expect(manualTriggerFor('#10').parentElement?.textContent).toContain('没有可用会话')
+
+    fireEvent.click(research)
+    expect(injectDraft).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryAllByTestId('row-manual-skill-research')).toHaveLength(0)
   })
 })

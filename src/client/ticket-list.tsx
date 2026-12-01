@@ -12,9 +12,11 @@ import type { HoverRect } from './hover-card-position.ts'
 import { useI18n } from './i18n.tsx'
 import type { InjectionTarget, PromptInjection } from './injection.ts'
 import { formatRelativeTime } from './relative-time.ts'
+import { ManualSkillsMenu } from './manual-skills.tsx'
 import { SkillActionBadge } from './skill-action-badge.tsx'
 import {
   CARD_ACTION_BADGE_STYLE,
+  CARD_ACTION_COLUMN_STYLE,
   CARD_FOCUSED_STYLE,
   CARD_ROW_STYLE,
   CARD_TITLE_STYLE,
@@ -72,6 +74,8 @@ export interface TicketListProps {
   readonly fields: RowFields
   readonly onPick: (ticket: TicketSnapshot) => void
   readonly onSkillAction: (ticket: TicketSnapshot, target: InjectionTarget) => void
+  /** 手动技能：把手势提示词填进当前会话；与自动技能共用同一份注入状态。 */
+  readonly onInject: (text: string, target: InjectionTarget) => void
   /** 列表底部的附加内容（加载更多哨兵）；跟着列表一起滚动。 */
   readonly footer?: React.ReactNode
 }
@@ -127,6 +131,7 @@ export function TicketList(props: TicketListProps): React.ReactElement {
                   fields={props.fields}
                   onPick={props.onPick}
                   onSkillAction={props.onSkillAction}
+                  onInject={props.onInject}
                   onHoverStart={hover.open}
                   onHoverEnd={hover.leave}
                 />
@@ -143,6 +148,7 @@ export function TicketList(props: TicketListProps): React.ReactElement {
                   fields={props.fields}
                   onPick={props.onPick}
                   onSkillAction={props.onSkillAction}
+                  onInject={props.onInject}
                   onHoverStart={hover.open}
                   onHoverEnd={hover.leave}
                   {...(props.onToggleTree === undefined
@@ -179,6 +185,7 @@ interface TicketRowProps {
   readonly fields: RowFields
   readonly onPick: (ticket: TicketSnapshot) => void
   readonly onSkillAction: (ticket: TicketSnapshot, target: InjectionTarget) => void
+  readonly onInject: (text: string, target: InjectionTarget) => void
   readonly onHoverStart: (ref: string, anchor: HoverRect, bounds: HoverRect) => void
   readonly onHoverEnd: (ref: string) => void
   readonly onToggleTree?: ((ref: string) => void) | undefined
@@ -256,13 +263,41 @@ function TicketRow(props: TicketRowProps): React.ReactElement {
           </span>
         )}
       </div>
-      <SkillActionBadge
+      <TicketRowActions
         ticket={ticket}
+        injected={props.injected}
+        injection={props.injection}
+        onSkillAction={props.onSkillAction}
+        onInject={props.onInject}
+      />
+    </div>
+  )
+}
+
+/** 行右列：自动技能徽标在上；开放票再加手动技能菜单。 */
+function TicketRowActions(props: {
+  readonly ticket: TicketSnapshot
+  readonly injected: boolean
+  readonly injection: PromptInjection
+  readonly onSkillAction: (ticket: TicketSnapshot, target: InjectionTarget) => void
+  readonly onInject: (text: string, target: InjectionTarget) => void
+}): React.ReactElement {
+  return (
+    <div style={CARD_ACTION_COLUMN_STYLE}>
+      <SkillActionBadge
+        ticket={props.ticket}
         injected={props.injected}
         injection={props.injection}
         onSkillAction={props.onSkillAction}
         style={CARD_ACTION_BADGE_STYLE}
       />
+      {props.ticket.state === 'open' ? (
+        <ManualSkillsMenu
+          refText={props.ticket.ref}
+          injection={props.injection}
+          onInject={props.onInject}
+        />
+      ) : null}
     </div>
   )
 }

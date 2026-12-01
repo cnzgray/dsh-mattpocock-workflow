@@ -54,6 +54,7 @@ function makeList(tickets: readonly TicketSnapshot[]): React.ReactElement {
       fields={FIELDS}
       onPick={() => undefined}
       onSkillAction={() => undefined}
+      onInject={() => undefined}
     />
   )
 }
