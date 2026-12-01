@@ -73,6 +73,7 @@ export async function readMarkdownDetail(
     labels: markdownLabels(content),
     assignees: [],
     comments: parsed.comments.map((body) => ({
+      id: null,
       author: null,
       body,
       createdAt: null,

@@ -28,6 +28,7 @@ import {
   type ErrorCode,
   type RpcResult,
   type TicketAttachment,
+  type TicketCommentResult,
   type TicketDeleteResult,
   type TicketDetail as ProtocolTicketDetail,
   type TicketUpdateResult,
@@ -53,14 +54,18 @@ export interface TicketServiceDeps {
 export interface TicketService {
   /**
    * 处理一个工单方法。
-   * @param method - `ticket.get`、`ticket.update`、`ticket.options`、`ticket.delete` 或 `ticket.attachment`。
-   * @param params - 工作区与工单定位参数；变更还带补丁，删除还带确认词，取附件带附件地址。
+   * @param method - `ticket.get`、`ticket.update`、`ticket.comment`、`ticket.options`、
+   * `ticket.delete` 或 `ticket.attachment`。
+   * @param params - 工作区与工单定位参数；变更还带补丁，评论带正文，删除还带确认词，
+   * 取附件带附件地址。
    * @returns 详情、补全候选、变更 / 删除回执、附件字节或带错误码的失败。
    */
   handle(method: string, params: unknown): Promise<RpcResult<unknown>>
 }
 
 const PATCH_KEYS: Record<string, true> = {
+  title: true,
+  body: true,
   labels: true,
   assignees: true,
   assignSelf: true,
@@ -77,6 +82,7 @@ export function createTicketService(deps: TicketServiceDeps): TicketService {
     handle(method, params) {
       if (method === RPC_METHODS.ticketGet) return getDetail(deps, params)
       if (method === RPC_METHODS.ticketUpdate) return update(deps, params)
+      if (method === RPC_METHODS.ticketComment) return comment(deps, params)
       if (method === RPC_METHODS.ticketOptions) return readOptions(deps, params)
       if (method === RPC_METHODS.ticketDelete) return remove(deps, params)
       if (method === RPC_METHODS.ticketAttachment) return readAttachment(deps, params)
@@ -164,6 +170,43 @@ async function update(
   } catch (error) {
     const mapped = mapError(error)
     logResult(deps, 'warn', kind, 'update', startedAt, mapped.code)
+    return failure(mapped.code, mapped.message)
+  }
+}
+
+async function comment(
+  deps: TicketServiceDeps,
+  params: unknown,
+): Promise<RpcResult<TicketCommentResult>> {
+  const target = readTicketParams(params)
+  if (target === undefined) {
+    return failure(ERROR_CODES.invalidParams, '缺少 workspaceRoot、ref 或 number 参数。')
+  }
+  const body = readField(params, 'body')
+  if (typeof body !== 'string' || body.trim().length === 0) {
+    return failure(ERROR_CODES.invalidParams, '评论正文不能为空。')
+  }
+
+  const startedAt = deps.now()
+  let kind: BackendKind | undefined
+  try {
+    const resolved = await deps.resolve(target.workspaceRoot)
+    kind = resolved.kind
+    const createComment = resolved.tracker.createComment
+    if (createComment === undefined) {
+      return unsupported(kind, '发表评论')
+    }
+    // 同 update：写 RPC 只按工作区仓库定位，跨仓库引用不能落到本地同号票。
+    if (target.repository !== undefined) {
+      return unsupported(kind, '在跨仓库工单上发表评论')
+    }
+
+    await createComment(target.workspaceRoot, referenceOf(target), body)
+    logResult(deps, 'info', kind, 'comment', startedAt)
+    return { ok: true, result: { created: true } }
+  } catch (error) {
+    const mapped = mapError(error)
+    logResult(deps, 'warn', kind, 'comment', startedAt, mapped.code)
     return failure(mapped.code, mapped.message)
   }
 }
@@ -297,9 +340,10 @@ async function syncCachedTicket(
 ): Promise<void> {
   const store = deps.store
   if (store === undefined) return
-  if (patch.labels === undefined && patch.state === undefined) return
+  if (patch.title === undefined && patch.labels === undefined && patch.state === undefined) return
   try {
     await store.patchTicket(workspaceRoot, ref, {
+      ...(patch.title === undefined ? {} : { title: patch.title }),
       ...(patch.labels === undefined ? {} : { labels: patch.labels }),
       ...(patch.state === undefined ? {} : { state: patch.state }),
     })
@@ -337,7 +381,11 @@ function withCapabilities(
   readOnly: boolean,
 ): ProtocolTicketDetail {
   const writable = !readOnly && tracker.updateTicket !== undefined
+  const commentable = !readOnly && tracker.createComment !== undefined
   const capabilities: DetailCapabilities = {
+    title: writable,
+    body: writable,
+    comment: commentable,
     labels: writable,
     assignees: writable,
     state: writable,
@@ -366,6 +414,14 @@ function readPatch(value: unknown): TicketPatch | undefined {
 
   const patch: { -readonly [Key in keyof TicketPatch]: TicketPatch[Key] } = {}
 
+  if ('title' in value) {
+    if (typeof value.title !== 'string' || value.title.trim().length === 0) return undefined
+    patch.title = value.title
+  }
+  if ('body' in value) {
+    if (typeof value.body !== 'string') return undefined
+    patch.body = value.body
+  }
   if ('labels' in value) {
     const labels = readNames(value.labels)
     if (labels === undefined) return undefined

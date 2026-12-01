@@ -34,10 +34,22 @@ export interface TicketDetailFixture {
     readonly createTracker: () => Tracker
     readonly patch: TicketPatch
     readonly expected: {
+      readonly title?: string
+      readonly body?: string
       readonly labels?: readonly string[]
       readonly assignees?: readonly string[]
       readonly state: TicketState
     }
+  }
+  /**
+   * 后端实现评论能力时给出工厂、目标票、正文与期望回读到的评论 id；
+   * 省略表示不实现。`expectedId` 为 null 只用于没有服务端身份的后端。
+   */
+  readonly comment?: {
+    readonly createTracker: () => Tracker
+    readonly request: TicketReference
+    readonly body: string
+    readonly expectedId: string | null
   }
 }
 
@@ -344,6 +356,7 @@ function describeChangesContract(fixture: TrackerContractFixture): void {
 function describeDetailContract(fixture: TrackerContractFixture): void {
   const detail = fixture.detail
   const change = detail?.change
+  const comment = detail?.comment
 
   it(detail === undefined ? '不声明详情能力' : '声明详情能力', () => {
     const tracker = fixture.createTracker()
@@ -357,9 +370,16 @@ function describeDetailContract(fixture: TrackerContractFixture): void {
     expect(typeof tracker.updateTicket).toBe(change === undefined ? 'undefined' : 'function')
   })
 
+  it(comment === undefined ? '不声明评论能力' : '声明评论能力', () => {
+    const tracker = fixture.createTracker()
+
+    expect(typeof tracker.createComment).toBe(comment === undefined ? 'undefined' : 'function')
+  })
+
   if (detail === undefined) return
   describeDetailReads(fixture.workspaceRoot, detail)
   if (change !== undefined) describeDetailChange(fixture.workspaceRoot, detail.request, change)
+  if (comment !== undefined) describeCommentCreation(fixture.workspaceRoot, comment)
 }
 
 function describeDetailReads(workspaceRoot: string, detail: TicketDetailFixture): void {
@@ -445,11 +465,32 @@ function describeDetailChange(
     const observed = await tracker.fetchDetail?.(workspaceRoot, request)
 
     expect(observed?.state).toBe(change.expected.state)
+    if (change.expected.title !== undefined) {
+      expect(observed?.title).toBe(change.expected.title)
+    }
+    if (change.expected.body !== undefined) {
+      expect(observed?.body).toBe(change.expected.body)
+    }
     if (change.expected.labels !== undefined) {
       expect(observed?.labels).toEqual(change.expected.labels)
     }
     if (change.expected.assignees !== undefined) {
       expect(observed?.assignees).toEqual(change.expected.assignees)
     }
+  })
+}
+
+function describeCommentCreation(
+  workspaceRoot: string,
+  comment: NonNullable<TicketDetailFixture['comment']>,
+): void {
+  it('发表评论后重新读取详情能看到新评论及其 id', async () => {
+    const tracker = comment.createTracker()
+
+    await tracker.createComment?.(workspaceRoot, comment.request, comment.body)
+    const observed = await tracker.fetchDetail?.(workspaceRoot, comment.request)
+    const created = observed?.comments.find((entry) => entry.body === comment.body)
+
+    expect(created?.id).toBe(comment.expectedId)
   })
 }

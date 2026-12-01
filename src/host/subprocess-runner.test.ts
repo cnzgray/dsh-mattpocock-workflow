@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
@@ -209,6 +210,37 @@ describe('命令执行器', () => {
       stderr: '✓ Logged in to gitlab.example.com',
       executable: '/usr/bin/glab',
     })
+  })
+
+  it('有标准输入时写入临时文件并由 sh 重定向，不放进 argv', async () => {
+    const { subprocess, specs } = fakeSubprocess({
+      resolve: (command) => (command === 'sh' ? '/usr/bin/sh' : '/usr/bin/gh'),
+      stdout: 'ok',
+    })
+    const { timer } = fakeTimer()
+    const run = createCommandRunner(subprocess, timer)
+    let stdinText: string | undefined
+    const spawn = subprocess.spawn.bind(subprocess)
+    subprocess.spawn = (spec) => {
+      const file = spec.argv[3]
+      if (file?.endsWith('stdin.txt') === true) {
+        stdinText = readFileSync(file, 'utf8')
+      }
+      return spawn(spec)
+    }
+
+    await run('gh', ['issue', 'comment', '15', '--body-file', '-'], {
+      cwd: '/repo',
+      stdin: '补充一条结论',
+    })
+
+    const argv = specs[0]?.argv ?? []
+    expect(argv[0]).toBe('/usr/bin/sh')
+    expect(argv[1]).toBe('-c')
+    expect(argv[2]).toContain('< "$0"')
+    expect(argv[4]).toBe('/usr/bin/gh')
+    expect(argv).not.toContain('补充一条结论')
+    expect(stdinText).toBe('补充一条结论')
   })
 
   it('命令结束后释放超时计时器', async () => {

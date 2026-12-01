@@ -266,8 +266,8 @@ describe('本地 Markdown 工单详情', () => {
       labels: ['ready-for-agent'],
       assignees: [],
       comments: [
-        { author: null, body: '维护者补充：先修列表。', createdAt: null },
-        { author: null, body: '第二条评论。', createdAt: null },
+        { id: null, author: null, body: '维护者补充：先修列表。', createdAt: null },
+        { id: null, author: null, body: '第二条评论。', createdAt: null },
       ],
       url: null,
       createdAt: '2026-01-01T00:00:00.000Z',
@@ -381,8 +381,8 @@ describeTrackerContract('本地 Markdown', {
       labels: ['ready-for-agent'],
       assignees: [],
       comments: [
-        { author: null, body: '维护者补充：先修列表。', createdAt: null },
-        { author: null, body: '第二条评论。', createdAt: null },
+        { id: null, author: null, body: '维护者补充：先修列表。', createdAt: null },
+        { id: null, author: null, body: '第二条评论。', createdAt: null },
       ],
       url: null,
       createdAt: '2026-01-01T00:00:00.000Z',

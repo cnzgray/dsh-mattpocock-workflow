@@ -107,6 +107,18 @@ export async function applyGitlabChanges(
   const project = await readProjectPath(deps.run, workspaceRoot)
   const current = await readIssue(deps, workspaceRoot, project, iid)
 
+  const editArgs: string[] = []
+  if (patch.title !== undefined) editArgs.push('--title', patch.title)
+  if (patch.body !== undefined) editArgs.push('--description-file', '-')
+  if (editArgs.length > 0) {
+    await callGlab(
+      deps.run,
+      workspaceRoot,
+      ['issue', 'update', String(iid), ...editArgs],
+      patch.body === undefined ? undefined : { stdin: patch.body },
+    )
+  }
+
   if (patch.labels !== undefined) {
     const diff = planSetChange(current.labels, patch.labels)
     if (!isEmptyDiff(diff)) {
@@ -133,6 +145,31 @@ export async function applyGitlabChanges(
       String(iid),
     ])
   }
+}
+
+/**
+ * 在工单上发表一条评论。
+ *
+ * 走 REST 而不是 `glab issue note --message`：评论正文经 stdin 作为 JSON body
+ * 发送，不放进 argv，避免长评论触到命令行长度上限。
+ * @param deps - 命令执行器与分页大小。
+ * @param workspaceRoot - 工作区根目录。
+ * @param reference - 工单引用；必须有数字编号。
+ * @param body - 评论正文。
+ * @throws {TrackerError} 命令失败或工单不存在。
+ */
+export async function createGitlabComment(
+  deps: GitlabDetailDeps,
+  workspaceRoot: string,
+  reference: TicketReference,
+  body: string,
+): Promise<void> {
+  const iid = requireTicketNumber(reference)
+  const project = await readProjectPath(deps.run, workspaceRoot)
+  const endpoint = `${projectEndpoint(project)}/issues/${String(iid)}/notes`
+  await callGlab(deps.run, workspaceRoot, ['api', '--method', 'POST', endpoint, '--input', '-'], {
+    stdin: JSON.stringify({ body }),
+  })
 }
 
 async function updateAssignees(
@@ -277,6 +314,7 @@ function parseNotesPage(output: string): {
     const body = typeof note.body === 'string' ? note.body : ''
     if (body.length === 0) continue
     comments.push({
+      id: typeof note.id === 'number' ? String(note.id) : null,
       author: isRecord(note.author) ? readOptionalString(note.author.username) : null,
       body,
       createdAt: readOptionalString(note.created_at),

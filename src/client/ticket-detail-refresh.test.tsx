@@ -55,7 +55,9 @@ describe('刷新工单', () => {
         title: '远端改过的标题',
         state: 'closed',
         labels: ['bug'],
-        comments: [{ author: 'dave', body: '刚补的评论', createdAt: '2026-11-14T09:00:00Z' }],
+        comments: [
+          { id: 'c3', author: 'dave', body: '刚补的评论', createdAt: '2026-11-14T09:00:00Z' },
+        ],
       }),
     )
     fireEvent.click(element('detail-refresh'))

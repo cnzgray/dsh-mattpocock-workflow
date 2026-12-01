@@ -14,7 +14,7 @@ import type {
 } from '../../core/ticket.ts'
 import { TrackerError } from '../../core/tracker-error.ts'
 import { deleteGithubTicket, readGithubDeletePermission } from './delete.ts'
-import { applyGithubChanges, readGithubDetail } from './detail.ts'
+import { applyGithubChanges, createGithubComment, readGithubDetail } from './detail.ts'
 import { parseIssueGraphql, parseIssuesTotal, type ParsedIssues } from './graphql.ts'
 import { readGithubOptions } from './options.ts'
 import { callGh, readRepository, repositoryLabel, type GithubRepository } from './shared.ts'
@@ -137,6 +137,9 @@ export function createGithubTracker(deps: GithubTrackerDeps): Tracker {
 
     updateTicket: (workspaceRoot, reference, patch) =>
       applyGithubChanges(deps, workspaceRoot, reference, patch),
+
+    createComment: (workspaceRoot, reference, body) =>
+      createGithubComment(deps, workspaceRoot, reference, body),
 
     fetchOptions: (workspaceRoot) => readGithubOptions(deps, workspaceRoot),
 

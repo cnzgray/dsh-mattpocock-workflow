@@ -65,12 +65,21 @@ const DETAIL: TicketDetail = {
   uploadsBaseUrl: null,
   labels: ['enhancement'],
   assignees: ['alice'],
-  comments: [{ author: 'bob', body: '补充验收标准', createdAt: '2026-11-13T09:00:00Z' }],
+  comments: [{ id: 'c1', author: 'bob', body: '补充验收标准', createdAt: '2026-11-13T09:00:00Z' }],
   url: 'https://github.com/cnzgray/dsh-mattpocock-workflow/issues/25',
   createdAt: '2026-11-12T09:00:00Z',
   updatedAt: '2026-11-13T09:00:00Z',
   backend: 'github',
-  capabilities: { labels: true, assignees: true, state: true, link: true, delete: false },
+  capabilities: {
+    title: true,
+    body: true,
+    comment: true,
+    labels: true,
+    assignees: true,
+    state: true,
+    link: true,
+    delete: false,
+  },
 }
 
 function response(body: unknown, ok = true, status = 200): HttpResponseLike {
@@ -429,6 +438,35 @@ describe('工单详情 RPC 客户端', () => {
         number: 25,
         patch: { labels: ['bug', 'ready-for-agent'] },
       },
+    })
+  })
+
+  it('向插件私有路由发送 ticket.comment 并带上正文', async () => {
+    const { fetchImpl, calls } = recordingFetch(response({ ok: true, result: { created: true } }))
+    const client = createPanelClient(builtinZhTranslate, fetchImpl)
+
+    await client.commentTicket('/repo', '#25', 25, '补充一条结论')
+
+    expect(JSON.parse(calls[0]?.body ?? '{}')).toEqual({
+      method: 'ticket.comment',
+      params: {
+        workspaceRoot: '/repo',
+        ref: '#25',
+        number: 25,
+        body: '补充一条结论',
+      },
+    })
+  })
+
+  it('评论回执缺少 created 时返回 fetch-failed', async () => {
+    const client = createPanelClient(
+      builtinZhTranslate,
+      recordingFetch(response({ ok: true, result: {} })).fetchImpl,
+    )
+
+    await expect(client.commentTicket('/repo', '#25', 25, '补充一条结论')).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'fetch-failed' },
     })
   })
 

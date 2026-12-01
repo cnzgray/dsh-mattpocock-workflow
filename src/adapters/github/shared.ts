@@ -4,7 +4,7 @@
  */
 import { GITHUB_HOST } from '../../core/backend.ts'
 import { parseRemotes, pickRemoteAddress } from '../../core/remote.ts'
-import type { CommandRunner } from '../../core/ticket.ts'
+import type { CommandOptions, CommandRunner } from '../../core/ticket.ts'
 import { CommandError, TrackerError, commandFailureDetail } from '../../core/tracker-error.ts'
 
 /** GitHub 仓库的 owner 与 name。 */
@@ -63,9 +63,10 @@ export async function callGh(
   run: CommandRunner,
   workspaceRoot: string,
   args: readonly string[],
+  options?: CommandOptions,
 ): Promise<string> {
   try {
-    return (await run('gh', args, { cwd: workspaceRoot })).stdout
+    return (await run('gh', args, { cwd: workspaceRoot, ...options })).stdout
   } catch (error) {
     throw mapGhError(error)
   }
@@ -116,11 +117,11 @@ export function mapGhError(error: unknown): TrackerError {
         retryAfterMsOf(error.stderr),
       )
     }
-    return new TrackerError('fetch-failed', `读取工单失败：${commandFailureDetail(error)}`, {
+    return new TrackerError('fetch-failed', `操作工单失败：${commandFailureDetail(error)}`, {
       cause: error,
     })
   }
-  return new TrackerError('fetch-failed', '读取工单失败。', { cause: error })
+  return new TrackerError('fetch-failed', '操作工单失败。', { cause: error })
 }
 
 function isAuthenticationFailure(stderr: string): boolean {

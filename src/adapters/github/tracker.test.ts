@@ -3,15 +3,12 @@ import { describe, expect, it } from 'vitest'
 import type { CommandRunner, TicketDetail, Tracker } from '../../core/ticket.ts'
 import { CommandError, TrackerError } from '../../core/tracker-error.ts'
 import { describeTrackerContract } from '../contract.test-suite.ts'
+import { REPO, mutableTracker } from './detail-fixtures.ts'
 import {
-  GH_ASSIGNEES_OUTPUT,
   GH_CHANGES_OUTPUT,
-  GH_ISSUE_DETAIL,
   GH_ISSUES_OUTPUT,
-  GH_LABELS_OUTPUT,
   GH_TOTAL_BROKEN_OUTPUT,
   GH_TOTAL_OUTPUT,
-  GH_VIEWER_PERMISSION_OUTPUT,
   GIT_REMOTES_OUTPUT,
 } from './fixtures.ts'
 import { createGithubTracker } from './tracker.ts'
@@ -320,115 +317,6 @@ describe('GitHub 工单增量', () => {
   })
 })
 
-interface MutableGithubIssue {
-  labels: string[]
-  assignees: string[]
-  state: 'OPEN' | 'CLOSED'
-  /** 删除后详情按编号不存在处理。 */
-  deleted?: boolean
-  /** `gh repo view --json viewerPermission` 的返回值；默认仓库管理员。 */
-  viewerPermission?: string
-}
-
-const REPO = 'cnzgray/dsh-mattpocock-workflow'
-
-function detailOutput(issue: MutableGithubIssue): string {
-  return JSON.stringify({
-    ...GH_ISSUE_DETAIL,
-    state: issue.state,
-    labels: issue.labels.map((name) => ({ name })),
-    assignees: issue.assignees.map((login) => ({ login })),
-  })
-}
-
-/** 一个会真正落地 `gh issue edit` / `close` / `reopen` 的假后端。 */
-function mutableGithubRunner(issue: MutableGithubIssue): {
-  readonly runner: CommandRunner
-  readonly calls: string[][]
-} {
-  const calls: string[][] = []
-  const runner: CommandRunner = (command, args) => {
-    calls.push([command, ...args])
-    if (command === 'git') return Promise.resolve({ stdout: GIT_REMOTES_OUTPUT, stderr: '' })
-
-    if (args[0] === 'repo' && args[1] === 'view') {
-      return Promise.resolve({
-        stdout:
-          issue.viewerPermission === undefined
-            ? GH_VIEWER_PERMISSION_OUTPUT
-            : JSON.stringify({ viewerPermission: issue.viewerPermission }),
-        stderr: '',
-      })
-    }
-    if (args[0] === 'label' && args[1] === 'list') {
-      return Promise.resolve({ stdout: GH_LABELS_OUTPUT, stderr: '' })
-    }
-    if (args[0] === 'api' && (args[1] ?? '').endsWith('/assignees')) {
-      return Promise.resolve({ stdout: GH_ASSIGNEES_OUTPUT, stderr: '' })
-    }
-    if (args[0] !== 'issue') {
-      return Promise.reject(
-        new CommandError('failed', 'unexpected', `unexpected gh ${args.join(' ')}`, 1),
-      )
-    }
-    if (issue.deleted === true) {
-      return Promise.reject(
-        new CommandError(
-          'failed',
-          'gh 退出码 1',
-          'Could not resolve to an Issue or PullRequest with the number of 15.',
-          1,
-        ),
-      )
-    }
-
-    switch (args[1] ?? '') {
-      case 'view':
-        return Promise.resolve({ stdout: detailOutput(issue), stderr: '' })
-      case 'edit':
-        applyGithubEdit(issue, args)
-        return Promise.resolve({ stdout: '', stderr: '' })
-      case 'close':
-        issue.state = 'CLOSED'
-        return Promise.resolve({ stdout: '', stderr: '' })
-      case 'reopen':
-        issue.state = 'OPEN'
-        return Promise.resolve({ stdout: '', stderr: '' })
-      case 'delete':
-        issue.deleted = true
-        return Promise.resolve({ stdout: '', stderr: '' })
-      default:
-        return Promise.reject(
-          new CommandError('failed', 'unexpected', `unexpected gh ${args.join(' ')}`, 1),
-        )
-    }
-  }
-  return { runner, calls }
-}
-
-function applyGithubEdit(issue: MutableGithubIssue, args: readonly string[]): void {
-  for (let index = 3; index + 1 < args.length; index += 2) {
-    const flag = args[index]
-    const value = args[index + 1] ?? ''
-    if (flag === '--add-label' && !issue.labels.includes(value)) issue.labels.push(value)
-    if (flag === '--remove-label') issue.labels = issue.labels.filter((label) => label !== value)
-    if (flag === '--add-assignee' && !issue.assignees.includes(value)) {
-      issue.assignees.push(value)
-    }
-    if (flag === '--remove-assignee') {
-      issue.assignees = issue.assignees.filter((login) => login !== value)
-    }
-  }
-}
-
-function mutableTracker(issue: MutableGithubIssue): { tracker: Tracker; calls: string[][] } {
-  const recorded = mutableGithubRunner(issue)
-  return {
-    tracker: createGithubTracker({ run: recorded.runner, now: () => NOW }),
-    calls: recorded.calls,
-  }
-}
-
 describe('GitHub 工单详情与变更', () => {
   it('用一条 gh issue view 读取详情与评论', async () => {
     const { tracker, calls } = mutableTracker({
@@ -660,8 +548,18 @@ const GH_DETAIL_EXPECTED: TicketDetail = {
   labels: ['enhancement', 'ready-for-agent'],
   assignees: ['alice'],
   comments: [
-    { author: 'bob', body: '补充验收标准', createdAt: '2026-11-13T09:00:00Z' },
-    { author: 'carol', body: '上一次失败的原因', createdAt: '2026-11-13T10:00:00Z' },
+    {
+      id: 'IC_kwDODKw3uc5mifNR',
+      author: 'bob',
+      body: '补充验收标准',
+      createdAt: '2026-11-13T09:00:00Z',
+    },
+    {
+      id: 'IC_kwDODKw3uc5mifNS',
+      author: 'carol',
+      body: '上一次失败的原因',
+      createdAt: '2026-11-13T10:00:00Z',
+    },
   ],
   url: `https://github.com/${REPO}/issues/15`,
   createdAt: '2026-11-12T14:11:22Z',
@@ -726,8 +624,24 @@ describeTrackerContract('GitHub', {
           assignees: ['alice'],
           state: 'OPEN',
         }).tracker,
-      patch: { labels: ['bug'], state: 'closed' },
-      expected: { labels: ['bug'], state: 'closed' },
+      patch: { title: '新的标题', body: '新的正文', labels: ['bug'], state: 'closed' },
+      expected: {
+        title: '新的标题',
+        body: '新的正文',
+        labels: ['bug'],
+        state: 'closed',
+      },
+    },
+    comment: {
+      createTracker: () =>
+        mutableTracker({
+          labels: ['enhancement', 'ready-for-agent'],
+          assignees: ['alice'],
+          state: 'OPEN',
+        }).tracker,
+      request: GH_DETAIL_REQUEST,
+      body: '补充一条结论',
+      expectedId: 'IC_new_3',
     },
   },
   options: {

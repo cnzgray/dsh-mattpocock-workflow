@@ -49,7 +49,7 @@ export interface FieldProps {
   readonly detail: TicketDetail
   /** 有写操作进行中：所有写控件禁用。 */
   readonly busy: boolean
-  readonly onApply: (patch: TicketPatch) => void
+  readonly onApply: (patch: TicketPatch) => Promise<boolean>
 }
 
 /** 复制链接的结果；“已复制”两秒后自动回到 idle。 */
@@ -89,7 +89,7 @@ export function HeaderActions(
           data-hover={next === 'closed' ? 'secondary' : 'soft'}
           disabled={busy}
           onClick={() => {
-            props.onApply({ state: next })
+            void props.onApply({ state: next })
           }}
           style={next === 'closed' ? HEADER_CLOSE_STYLE : HEADER_TEXT_BUTTON_STYLE}
         >
@@ -197,7 +197,7 @@ export function PropertyStrip(
           source={options.labels}
           onOpen={options.request}
           onChange={(labels) => {
-            props.onApply({ labels })
+            void props.onApply({ labels })
           }}
         />
         <TokenGroup
@@ -213,10 +213,10 @@ export function PropertyStrip(
           source={options.assignees}
           onOpen={options.request}
           onChange={(assignees) => {
-            props.onApply({ assignees })
+            void props.onApply({ assignees })
           }}
           onAssignSelf={() => {
-            props.onApply({ assignSelf: true })
+            void props.onApply({ assignSelf: true })
           }}
         />
       </div>
@@ -383,6 +383,9 @@ function Token(props: {
 function unsupportedActions(detail: TicketDetail): MessageKey[] {
   // 与宿主 `capability-unsupported` 的文案保持同一句式：哪个后端、缺哪项能力。
   const actions: MessageKey[] = []
+  if (!detail.capabilities.title) actions.push('detail.unsupported.title')
+  if (!detail.capabilities.body) actions.push('detail.unsupported.body')
+  if (!detail.capabilities.comment) actions.push('detail.unsupported.comment')
   if (!detail.capabilities.labels) actions.push('detail.unsupported.labels')
   if (!detail.capabilities.assignees) actions.push('detail.unsupported.assignees')
   if (!detail.capabilities.state) actions.push('detail.unsupported.state')

@@ -190,12 +190,21 @@ export const DETAIL: TicketDetail = {
   uploadsBaseUrl: null,
   labels: ['enhancement'],
   assignees: [],
-  comments: [{ author: 'bob', body: '补充验收标准', createdAt: '2026-11-12T10:00:00Z' }],
+  comments: [{ id: 'c1', author: 'bob', body: '补充验收标准', createdAt: '2026-11-12T10:00:00Z' }],
   url: 'https://github.com/cnzgray/dsh-mattpocock-workflow/issues/1',
   createdAt: '2026-11-01T00:00:00Z',
   updatedAt: '2026-11-05T00:00:00Z',
   backend: 'github',
-  capabilities: { labels: true, assignees: true, state: true, link: true, delete: false },
+  capabilities: {
+    title: true,
+    body: true,
+    comment: true,
+    labels: true,
+    assignees: true,
+    state: true,
+    link: true,
+    delete: false,
+  },
 }
 
 export interface FakeClient {
@@ -274,6 +283,7 @@ export function fakeClient(
       return Promise.resolve({ ok: true, result: { ...DETAIL, ref, number } })
     },
     updateTicket: () => Promise.resolve({ ok: true, result: { applied: true } }),
+    commentTicket: () => Promise.resolve({ ok: true, result: { created: true } }),
     getOptions: () =>
       Promise.resolve({ ok: false, error: { code: 'capability-unsupported', message: '未使用' } }),
     deleteTicket: () => Promise.reject(new Error('未使用')),
@@ -300,6 +310,7 @@ export function clientWith(
     resolveBlockers: () => Promise.reject(new Error('未使用')),
     getDetail: () => Promise.reject(new Error('未使用')),
     updateTicket: () => Promise.reject(new Error('未使用')),
+    commentTicket: () => Promise.reject(new Error('未使用')),
     getOptions: () =>
       Promise.resolve({ ok: false, error: { code: 'capability-unsupported', message: '未使用' } }),
     deleteTicket: () => Promise.reject(new Error('未使用')),

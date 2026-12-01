@@ -652,8 +652,8 @@ const GITLAB_DETAIL_EXPECTED: TicketDetail = {
   labels: ['enhancement', 'ready-for-agent'],
   assignees: ['alice'],
   comments: [
-    { author: 'bob', body: '补充验收标准', createdAt: '2026-11-13T09:00:00Z' },
-    { author: 'carol', body: '上一次失败的原因', createdAt: '2026-11-13T10:00:00Z' },
+    { id: '101', author: 'bob', body: '补充验收标准', createdAt: '2026-11-13T09:00:00Z' },
+    { id: '103', author: 'carol', body: '上一次失败的原因', createdAt: '2026-11-13T10:00:00Z' },
   ],
   url: 'https://gitlab.com/cnzgray/platform/dsh-workflow/-/issues/15',
   createdAt: '2026-11-12T14:11:22Z',
@@ -725,8 +725,24 @@ describeTrackerContract('GitLab', {
           assignees: ['alice'],
           state: 'opened',
         }).tracker,
-      patch: { labels: ['bug'], state: 'closed' },
-      expected: { labels: ['bug'], state: 'closed' },
+      patch: { title: '新的标题', body: '新的正文', labels: ['bug'], state: 'closed' },
+      expected: {
+        title: '新的标题',
+        body: '新的正文',
+        labels: ['bug'],
+        state: 'closed',
+      },
+    },
+    comment: {
+      createTracker: () =>
+        mutableGitlabTracker({
+          labels: ['enhancement', 'ready-for-agent'],
+          assignees: ['alice'],
+          state: 'opened',
+        }).tracker,
+      request: GITLAB_DETAIL_REQUEST,
+      body: '补充一条结论',
+      expectedId: '201',
     },
   },
   options: {

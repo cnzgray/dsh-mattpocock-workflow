@@ -178,6 +178,7 @@ export function ghIssueDetail(overrides: {
   readonly labels?: readonly string[]
   readonly assignees?: readonly string[]
   readonly comments?: readonly {
+    readonly id: string
     readonly author: string
     readonly body: string
     readonly createdAt: string
@@ -195,6 +196,7 @@ export function ghIssueDetail(overrides: {
     labels: (overrides.labels ?? []).map((name) => ({ name, color: 'ededed' })),
     assignees: (overrides.assignees ?? []).map((login) => ({ login, name: login })),
     comments: (overrides.comments ?? []).map((comment) => ({
+      id: comment.id,
       author: { login: comment.author },
       body: comment.body,
       createdAt: comment.createdAt,
@@ -212,8 +214,18 @@ export const GH_ISSUE_DETAIL = ghIssueDetail({
   labels: ['enhancement', 'ready-for-agent'],
   assignees: ['alice'],
   comments: [
-    { author: 'bob', body: '补充验收标准', createdAt: '2026-11-13T09:00:00Z' },
-    { author: 'carol', body: '上一次失败的原因', createdAt: '2026-11-13T10:00:00Z' },
+    {
+      id: 'IC_kwDODKw3uc5mifNR',
+      author: 'bob',
+      body: '补充验收标准',
+      createdAt: '2026-11-13T09:00:00Z',
+    },
+    {
+      id: 'IC_kwDODKw3uc5mifNS',
+      author: 'carol',
+      body: '上一次失败的原因',
+      createdAt: '2026-11-13T10:00:00Z',
+    },
   ],
   url: 'https://github.com/cnzgray/dsh-mattpocock-workflow/issues/15',
 })

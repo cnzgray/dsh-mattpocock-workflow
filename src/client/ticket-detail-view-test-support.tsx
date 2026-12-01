@@ -36,14 +36,23 @@ export const DETAIL: TicketDetail = {
   labels: ['enhancement', 'ready-for-agent'],
   assignees: ['alice'],
   comments: [
-    { author: 'bob', body: '补充验收标准', createdAt: '2026-11-13T09:00:00Z' },
-    { author: 'carol', body: '上一次失败的原因', createdAt: '2026-11-13T10:00:00Z' },
+    { id: 'c1', author: 'bob', body: '补充验收标准', createdAt: '2026-11-13T09:00:00Z' },
+    { id: 'c2', author: 'carol', body: '上一次失败的原因', createdAt: '2026-11-13T10:00:00Z' },
   ],
   url: 'https://github.com/cnzgray/dsh-mattpocock-workflow/issues/25',
   createdAt: '2026-11-12T09:00:00Z',
   updatedAt: '2026-11-13T10:00:00Z',
   backend: 'github',
-  capabilities: { labels: true, assignees: true, state: true, link: true, delete: false },
+  capabilities: {
+    title: true,
+    body: true,
+    comment: true,
+    labels: true,
+    assignees: true,
+    state: true,
+    link: true,
+    delete: false,
+  },
 }
 
 export const OPTIONS: TicketOptions = {
@@ -116,6 +125,7 @@ export interface FakeBackend {
   readonly client: PanelClient
   readonly detailCalls: (readonly [string, string, number | null, string?])[]
   readonly updateCalls: (readonly [string, string, number | null, TicketPatch])[]
+  readonly commentCalls: (readonly [string, string, number | null, string])[]
   readonly refreshCalls: string[]
   readonly optionsCalls: string[]
   readonly deleteCalls: (readonly [string, string, number | null])[]
@@ -141,6 +151,7 @@ const EMPTY_CACHE = {
  * @param attachments - 按附件地址给出的取图结果；没有的地址返回取图失败。
  * @returns 假后端与调用记录。
  */
+// eslint-disable-next-line max-lines-per-function -- 假后端把所有可选能力集中在一个对象里；拆开反而看不出调用关系。
 export function fakeBackend(
   initial: TicketDetail = DETAIL,
   refreshed: WorkspaceSnapshot = EMPTY_SNAPSHOT,
@@ -151,6 +162,7 @@ export function fakeBackend(
   let detailFailure: RpcErrorBody | null = null
   const detailCalls: (readonly [string, string, number | null, string?])[] = []
   const updateCalls: (readonly [string, string, number | null, TicketPatch])[] = []
+  const commentCalls: (readonly [string, string, number | null, string])[] = []
   const refreshCalls: string[] = []
   const optionsCalls: string[] = []
   const deleteCalls: (readonly [string, string, number | null])[] = []
@@ -183,6 +195,17 @@ export function fakeBackend(
       current = applyPatch(current, patch)
       return Promise.resolve({ ok: true, result: { applied: true } })
     },
+    commentTicket(root, ref, number, body) {
+      commentCalls.push([root, ref, number, body])
+      current = {
+        ...current,
+        comments: [
+          ...current.comments,
+          { id: 'new-comment', author: 'me', body, createdAt: '2026-11-13T11:00:00Z' },
+        ],
+      }
+      return Promise.resolve({ ok: true, result: { created: true } })
+    },
     envCheck: () => Promise.resolve({ ok: false, error: { code: 'internal', message: '未使用' } }),
     getOptions(root) {
       optionsCalls.push(root)
@@ -207,6 +230,7 @@ export function fakeBackend(
     client,
     detailCalls,
     updateCalls,
+    commentCalls,
     refreshCalls,
     optionsCalls,
     deleteCalls,
@@ -230,6 +254,8 @@ function applyPatch(detail: TicketDetail, patch: TicketPatch): TicketDetail {
       : (patch.assignees ?? detail.assignees)
   return {
     ...detail,
+    title: patch.title ?? detail.title,
+    body: patch.body ?? detail.body,
     labels: patch.labels ?? detail.labels,
     assignees,
     state: patch.state ?? detail.state,

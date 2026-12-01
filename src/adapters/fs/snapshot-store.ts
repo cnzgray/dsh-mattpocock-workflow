@@ -104,7 +104,11 @@ export interface SnapshotStore {
   patchTicket(
     workspaceRoot: string,
     ref: string,
-    patch: { readonly labels?: readonly string[]; readonly state?: TicketState },
+    patch: {
+      readonly title?: string
+      readonly labels?: readonly string[]
+      readonly state?: TicketState
+    },
   ): Promise<boolean>
   /** 从缓存里移除一张票（记墓碑）；缓存里没有这张票时返回 false。 */
   removeTicket(workspaceRoot: string, ref: string): Promise<boolean>
@@ -253,7 +257,11 @@ async function patchTicketAt(
   root: string,
   workspaceRoot: string,
   ref: string,
-  patch: { readonly labels?: readonly string[]; readonly state?: TicketState },
+  patch: {
+    readonly title?: string
+    readonly labels?: readonly string[]
+    readonly state?: TicketState
+  },
 ): Promise<boolean> {
   const dir = dirFor(root, workspaceRoot)
   const meta = await readMetaAt(dir)
@@ -265,6 +273,7 @@ async function patchTicketAt(
 
   const updated = {
     ...ticket,
+    ...(patch.title === undefined ? {} : { title: patch.title }),
     ...(patch.labels === undefined ? {} : { labels: patch.labels }),
     ...(patch.state === undefined ? {} : { state: patch.state }),
   }

@@ -3,7 +3,7 @@
  * `TrackerError`。列表、依赖、详情与变更共用一份。
  */
 import { parseRemotes, pickRemote, pickRemoteAddress } from '../../core/remote.ts'
-import type { CommandRunner } from '../../core/ticket.ts'
+import type { CommandOptions, CommandRunner } from '../../core/ticket.ts'
 import { CommandError, TrackerError, commandFailureDetail } from '../../core/tracker-error.ts'
 import { parseApiResponse, type ApiResponse } from './parse.ts'
 
@@ -93,14 +93,23 @@ export async function callGiteaApi(
   run: CommandRunner,
   workspaceRoot: string,
   endpoint: string,
-  method?: 'GET' | 'DELETE',
+  method?: 'GET' | 'POST' | 'DELETE',
+  options?: {
+    /** 请求体字段，按 tea 的 `-f` / `-F` 形式给出。 */
+    readonly fields?: readonly string[]
+    /** 标准输入文本；与 `-F body=@-` 配合使用。 */
+    readonly stdin?: string
+  },
 ): Promise<ApiResponse> {
   try {
     const args =
       method === undefined
         ? ['api', '--include', endpoint]
-        : ['api', '--include', '--method', method, endpoint]
-    const output = await run('tea', args, { cwd: workspaceRoot })
+        : ['api', '--include', '--method', method, ...(options?.fields ?? []), endpoint]
+    const output = await run('tea', args, {
+      cwd: workspaceRoot,
+      ...(options?.stdin === undefined ? {} : { stdin: options.stdin }),
+    })
     return parseApiResponse(output.stdout, output.stderr)
   } catch (error) {
     throw mapTeaError(error)
@@ -139,9 +148,10 @@ export async function callTea(
   run: CommandRunner,
   workspaceRoot: string,
   args: readonly string[],
+  options?: CommandOptions,
 ): Promise<string> {
   try {
-    return (await run('tea', args, { cwd: workspaceRoot })).stdout
+    return (await run('tea', args, { cwd: workspaceRoot, ...options })).stdout
   } catch (error) {
     throw mapTeaError(error)
   }
@@ -168,9 +178,9 @@ export function mapTeaError(error: unknown): TrackerError {
         { cause: error },
       )
     }
-    return new TrackerError('fetch-failed', `读取 Gitea 工单失败：${commandFailureDetail(error)}`, {
+    return new TrackerError('fetch-failed', `操作 Gitea 工单失败：${commandFailureDetail(error)}`, {
       cause: error,
     })
   }
-  return new TrackerError('fetch-failed', '读取 Gitea 工单失败。', { cause: error })
+  return new TrackerError('fetch-failed', '操作 Gitea 工单失败。', { cause: error })
 }

@@ -31,7 +31,7 @@ const DETAIL: TicketDetail = {
   uploadsBaseUrl: null,
   labels: ['enhancement'],
   assignees: ['alice'],
-  comments: [{ author: 'bob', body: '补充验收标准', createdAt: '2026-11-13T09:00:00Z' }],
+  comments: [{ id: 'c1', author: 'bob', body: '补充验收标准', createdAt: '2026-11-13T09:00:00Z' }],
   url: 'https://github.com/cnzgray/dsh-mattpocock-workflow/issues/25',
   createdAt: '2026-11-12T09:00:00Z',
   updatedAt: '2026-11-13T09:00:00Z',
@@ -51,6 +51,7 @@ interface FakeOptions {
   readonly deleteError?: Error
   readonly supportDetail?: boolean
   readonly supportUpdate?: boolean
+  readonly supportComment?: boolean
   readonly supportOptions?: boolean
   readonly supportDelete?: boolean
   /** 注入的本地快照库。 */
@@ -97,6 +98,7 @@ function fakeResolver(options: FakeOptions = {}): FakeResolver {
               : Promise.resolve()
           },
         }),
+    ...(options.supportComment === false ? {} : { createComment: () => Promise.resolve() }),
     ...(options.supportOptions === false
       ? {}
       : {
@@ -196,7 +198,15 @@ describe('工单详情服务', () => {
       title: '工单详情视图',
       author: 'dave',
       backend: 'github',
-      capabilities: { labels: true, assignees: true, state: true, link: true },
+      capabilities: {
+        title: true,
+        body: true,
+        comment: true,
+        labels: true,
+        assignees: true,
+        state: true,
+        link: true,
+      },
     })
     expect(result.comments).toEqual(DETAIL.comments)
   })
@@ -206,6 +216,7 @@ describe('工单详情服务', () => {
       kind: 'markdown',
       detail: { ...DETAIL, number: null, url: null, ref: '.scratch/login/issues/03-session.md' },
       supportUpdate: false,
+      supportComment: false,
     })
 
     const result = unwrap(
@@ -217,6 +228,9 @@ describe('工单详情服务', () => {
     ) as WireTicketDetail
 
     expect(result.capabilities).toEqual({
+      title: false,
+      body: false,
+      comment: false,
       labels: false,
       assignees: false,
       state: false,
@@ -278,6 +292,9 @@ describe('工单详情服务', () => {
     ])
     expect(result.ref).toBe('cyit-platform/cyit-harness#33')
     expect(result.capabilities).toEqual({
+      title: false,
+      body: false,
+      comment: false,
       labels: false,
       assignees: false,
       state: false,
@@ -481,7 +498,10 @@ describe('工单变更服务', () => {
   it.each([
     ['patch 不是对象', 'string'],
     ['空补丁', {}],
-    ['未知字段', { title: '改标题' }],
+    ['未知字段', { milestone: 'v2' }],
+    ['标题为空', { title: '   ' }],
+    ['标题不是字符串', { title: 1 }],
+    ['正文不是字符串', { body: 1 }],
     ['labels 不是数组', { labels: 'bug' }],
     ['标签为空串', { labels: [' '] }],
     ['标签不是字符串', { labels: [1] }],
@@ -682,10 +702,11 @@ describe('写操作与本地快照库', () => {
     await service.handle('ticket.update', {
       workspaceRoot: ROOT,
       ...REF,
-      patch: { labels: ['bug'], state: 'closed' },
+      patch: { title: '新标题', labels: ['bug'], state: 'closed' },
     })
 
     const entry = store.entries.get(ROOT)
+    expect(entry?.tickets[0]?.title).toBe('新标题')
     expect(entry?.tickets[0]?.labels).toEqual(['bug'])
     expect(entry?.tickets[0]?.state).toBe('closed')
   })

@@ -39,7 +39,7 @@ import {
   HOVER_CARD_VALUE_STYLE,
 } from './ticket-hover-card-styles.ts'
 import { LABEL_BADGE_STYLE } from './ticket-row-styles.ts'
-import { formatTime } from './ticket-timeline.tsx'
+import { formatTime } from './format-time.ts'
 import { extraLabelsOf, TicketStatusBadge } from './ticket-visuals.tsx'
 
 /** 悬停卡依赖。 */

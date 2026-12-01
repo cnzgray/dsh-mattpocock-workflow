@@ -277,7 +277,11 @@ function patchMemoryTicket(
   logs: Map<string, MemoryLogEntry[]>,
   workspaceRoot: string,
   ref: string,
-  patch: { readonly labels?: readonly string[]; readonly state?: TicketState },
+  patch: {
+    readonly title?: string
+    readonly labels?: readonly string[]
+    readonly state?: TicketState
+  },
 ): boolean {
   const entry = entries.get(workspaceRoot)
   if (entry === undefined) return false
@@ -287,6 +291,7 @@ function patchMemoryTicket(
   const tickets = [...entry.tickets]
   tickets[index] = {
     ...current,
+    ...(patch.title === undefined ? {} : { title: patch.title }),
     ...(patch.labels === undefined ? {} : { labels: patch.labels }),
     ...(patch.state === undefined ? {} : { state: patch.state }),
   }

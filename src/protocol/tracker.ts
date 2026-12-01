@@ -51,6 +51,8 @@ export const RPC_METHODS = {
   ticketGet: 'ticket.get',
   /** 应用一次工单变更；成功后界面重新读取详情并刷新列表快照。 */
   ticketUpdate: 'ticket.update',
+  /** 发表一条评论；成功后界面重新读取详情。 */
+  ticketComment: 'ticket.comment',
   /** 读取仓库的标签与可分配用户，供详情里添加标签、分配人时补全。 */
   ticketOptions: 'ticket.options',
   /** 永久删除一张工单；必须带 `confirm: 'delete'`，宿主再按权限拒绝或执行。 */
@@ -414,6 +416,11 @@ export const SNAPSHOT_CLEAR_CONFIRMATION = 'clear-cache'
 
 /** 一条工单评论。本地 Markdown 的评论没有作者与时间，两项为 null。 */
 export interface TicketComment {
+  /**
+   * 后端原生稳定 id，字符串化后按不透明标识使用；只在「后端实例 + 仓库 + 这张票」
+   * 内唯一。本地 Markdown 的评论是段落，没有服务端身份，为 null。
+   */
+  readonly id: string | null
   readonly author: string | null
   readonly body: string
   readonly createdAt: string | null
@@ -424,6 +431,12 @@ export interface TicketComment {
  * 并说明是哪个后端、缺哪项能力；宿主不返回空数据冒充成功。
  */
 export interface DetailCapabilities {
+  /** 能否修改标题。 */
+  readonly title: boolean
+  /** 能否修改正文。 */
+  readonly body: boolean
+  /** 能否发表评论。 */
+  readonly comment: boolean
   /** 能否增删标签。 */
   readonly labels: boolean
   /** 能否增删分配人（含「分配给我」）。 */
@@ -479,6 +492,10 @@ export interface TicketDetail {
  * 字段省略表示不改这一项；`assignSelf` 与 `assignees` 同时给出时先取目标集合再加自己。
  */
 export interface TicketPatch {
+  /** 期望的标题；空白标题由宿主按无效参数拒绝。 */
+  readonly title?: string | undefined
+  /** 期望的正文；空字符串表示清空正文。 */
+  readonly body?: string | undefined
   readonly labels?: readonly string[] | undefined
   readonly assignees?: readonly string[] | undefined
   readonly assignSelf?: boolean | undefined
@@ -507,6 +524,17 @@ export interface TicketUpdateParams extends TicketDetailParams {
 /** 变更成功的回执；新值由界面重新读取详情获得，不做乐观更新。 */
 export interface TicketUpdateResult {
   readonly applied: true
+}
+
+/** 发表评论的参数：定位一张票并给出评论正文。 */
+export interface TicketCommentParams extends TicketDetailParams {
+  /** 评论正文；空白正文由宿主按无效参数拒绝。 */
+  readonly body: string
+}
+
+/** 发表评论成功的回执；新评论由界面重新读取详情获得。 */
+export interface TicketCommentResult {
+  readonly created: true
 }
 
 /** 删除工单的参数：定位一张票，并带上用户输入的确认词。 */
@@ -572,6 +600,7 @@ export interface RpcParamsMap {
   'env.check': EnvCheckParams
   'ticket.get': TicketDetailParams
   'ticket.update': TicketUpdateParams
+  'ticket.comment': TicketCommentParams
   'ticket.options': SnapshotParams
   'ticket.delete': TicketDeleteParams
   'ticket.attachment': TicketAttachmentParams

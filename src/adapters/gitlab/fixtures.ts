@@ -199,13 +199,14 @@ export function gitlabIssueDetail(overrides: {
 
 /** 构造一条 GitLab note；`system` 为 true 的是事件而不是评论。 */
 export function gitlabNote(overrides: {
+  readonly id: number
   readonly username: string
   readonly body: string
   readonly createdAt: string
   readonly system?: boolean
 }): Record<string, unknown> {
   return {
-    id: 1,
+    id: overrides.id,
     system: overrides.system ?? false,
     body: overrides.body,
     author: { username: overrides.username, name: overrides.username },
@@ -214,14 +215,25 @@ export function gitlabNote(overrides: {
 }
 
 export const GITLAB_NOTES = [
-  gitlabNote({ username: 'bob', body: '补充验收标准', createdAt: '2026-11-13T09:00:00Z' }),
   gitlabNote({
+    id: 101,
+    username: 'bob',
+    body: '补充验收标准',
+    createdAt: '2026-11-13T09:00:00Z',
+  }),
+  gitlabNote({
+    id: 102,
     username: 'alice',
     body: 'changed the description',
     createdAt: '2026-11-13T09:30:00Z',
     system: true,
   }),
-  gitlabNote({ username: 'carol', body: '上一次失败的原因', createdAt: '2026-11-13T10:00:00Z' }),
+  gitlabNote({
+    id: 103,
+    username: 'carol',
+    body: '上一次失败的原因',
+    createdAt: '2026-11-13T10:00:00Z',
+  }),
 ]
 
 export const GITLAB_NOTES_OUTPUT = issuesJson(GITLAB_NOTES)

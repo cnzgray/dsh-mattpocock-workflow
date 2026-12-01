@@ -148,15 +148,8 @@ function createRpcHandler(
       if (method === RPC_METHODS.envCheck) return envCheck.handle(method, params)
       if (method === RPC_METHODS.snapshotCache) return snapshot.cache(params)
       if (method === RPC_METHODS.snapshotRefresh) return snapshot.refresh(params)
-      if (
-        method === RPC_METHODS.ticketGet ||
-        method === RPC_METHODS.ticketUpdate ||
-        method === RPC_METHODS.ticketOptions ||
-        method === RPC_METHODS.ticketDelete ||
-        method === RPC_METHODS.ticketAttachment
-      ) {
-        return ticket.handle(method, params)
-      }
+      // 工单方法整体按前缀路由：新增方法只开工单服务一处，不再维护第二份白名单。
+      if (method.startsWith('ticket.')) return ticket.handle(method, params)
       return snapshot.handle(method, params)
     },
   }

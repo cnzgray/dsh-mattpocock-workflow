@@ -3,20 +3,15 @@ import { describe, expect, it } from 'vitest'
 import type { CommandRunner, TicketDetail, Tracker } from '../../core/ticket.ts'
 import { CommandError } from '../../core/tracker-error.ts'
 import { describeTrackerContract } from '../contract.test-suite.ts'
+import { GITEA_REPO, mutableGiteaTracker } from './detail-fixtures.ts'
 import {
-  GITEA_ASSIGNEES_OUTPUT,
-  GITEA_COMMENTS,
   GITEA_DEPENDENCIES,
   GITEA_ISSUES,
-  GITEA_LABEL_PAGES,
   GITEA_REMOTES_OUTPUT,
-  GITEA_REPO_PERMISSION_OUTPUT,
   apiCall,
   failedApiCall,
   giteaIssue,
   giteaIssueDetail,
-  includeHeaders,
-  type RecordedApiCall,
 } from './fixtures.ts'
 import { NOW, SINCE, recordedRunner, trackerWith } from './tracker-test-support.ts'
 import { createGiteaTracker } from './tracker.ts'
@@ -364,123 +359,6 @@ describe('Gitea 工单增量', () => {
   })
 })
 
-const GITEA_REPO = 'cnzgray/dsh-workflow'
-
-interface MutableGiteaIssue {
-  labels: string[]
-  assignees: string[]
-  state: 'open' | 'closed'
-  /** 删除后详情按 404 处理。 */
-  deleted?: boolean
-  /** 仓库权限里的 `permissions.admin`；默认是管理员。 */
-  admin?: boolean
-}
-
-function giteaDetailCall(issue: MutableGiteaIssue): RecordedApiCall {
-  return apiCall(
-    giteaIssueDetail({
-      number: 15,
-      title: '右侧栏任务面板 MVP',
-      state: issue.state,
-      labels: issue.labels,
-      assignees: issue.assignees,
-      body: '## 目标\n\n在面板里看工单。',
-    }),
-  )
-}
-
-/** 一个会真正落地 `tea issues edit` / `close` / `reopen` 的假后端。 */
-function mutableGiteaRunner(issue: MutableGiteaIssue): {
-  readonly runner: CommandRunner
-  readonly calls: string[][]
-} {
-  const calls: string[][] = []
-  const runner: CommandRunner = (command, args) => {
-    calls.push([command, ...args])
-    if (command === 'git') return Promise.resolve({ stdout: GITEA_REMOTES_OUTPUT, stderr: '' })
-    if (args[0] === 'api') {
-      const method = args[2] === '--method' ? args[3] : undefined
-      const endpoint = method === undefined ? (args[2] ?? '') : (args[4] ?? '')
-      return Promise.resolve(apiResult(endpoint, issue, method))
-    }
-
-    if (args[1] === 'edit') {
-      applyGiteaEdit(issue, args)
-      return Promise.resolve({ stdout: '', stderr: '' })
-    }
-    if (args[1] === 'close') {
-      issue.state = 'closed'
-      return Promise.resolve({ stdout: '', stderr: '' })
-    }
-    if (args[1] === 'reopen') {
-      issue.state = 'open'
-      return Promise.resolve({ stdout: '', stderr: '' })
-    }
-    return Promise.reject(
-      new CommandError('failed', 'unexpected', `unexpected tea ${args.join(' ')}`, 1),
-    )
-  }
-  return { runner, calls }
-}
-
-function apiResult(endpoint: string, issue: MutableGiteaIssue, method?: string): RecordedApiCall {
-  if (method === 'DELETE') {
-    issue.deleted = true
-    return { stdout: '', stderr: includeHeaders({ status: 204 }) }
-  }
-  if (endpoint === '/user') return apiCall({ login: 'me' })
-  if (endpoint === `/repos/${GITEA_REPO}`) {
-    return issue.admin === false
-      ? apiCall({ permissions: { admin: false } })
-      : GITEA_REPO_PERMISSION_OUTPUT
-  }
-
-  const labelPage = /\/labels\?[^#]*page=(\d+)/.exec(endpoint)
-  if (labelPage !== null) {
-    return GITEA_LABEL_PAGES.get(Number(labelPage[1])) ?? apiCall([], 4)
-  }
-  if (endpoint === `/repos/${GITEA_REPO}/assignees`) return GITEA_ASSIGNEES_OUTPUT
-
-  if (endpoint.includes('/comments?')) return apiCall(GITEA_COMMENTS, GITEA_COMMENTS.length)
-  if (endpoint === `/repos/${GITEA_REPO}/issues/15`) {
-    if (issue.deleted === true) return failedApiCall(404, 'Not Found')
-    return giteaDetailCall(issue)
-  }
-  throw new CommandError('failed', 'unexpected', `unexpected endpoint ${endpoint}`, 1)
-}
-
-function applyGiteaEdit(issue: MutableGiteaIssue, args: readonly string[]): void {
-  for (let index = 3; index + 1 < args.length; index += 2) {
-    const flag = args[index]
-    const value = args[index + 1] ?? ''
-    if (flag === '--add-labels') {
-      issue.labels = unique([...issue.labels, ...value.split(',')])
-    }
-    if (flag === '--remove-labels') {
-      const removed = value.split(',')
-      issue.labels = issue.labels.filter((label) => !removed.includes(label))
-    }
-    if (flag === '--set-assignees') {
-      issue.assignees = value.split(',').filter((login) => login.length > 0)
-    }
-  }
-}
-
-function unique(values: readonly string[]): string[] {
-  return [...new Set(values)]
-}
-
-function mutableGiteaTracker(issue: MutableGiteaIssue): {
-  readonly tracker: Tracker
-  readonly calls: string[][]
-} {
-  const recorded = mutableGiteaRunner(issue)
-  return {
-    tracker: createGiteaTracker({ run: recorded.runner, now: () => NOW }),
-    calls: recorded.calls,
-  }
-}
-
 describe('Gitea 工单详情与变更', () => {
   it('读取 issue 与 comments，解析正文、标签、分配人与链接', async () => {
     const { tracker, calls } = mutableGiteaTracker({
@@ -718,8 +596,8 @@ const GITEA_DETAIL_EXPECTED: TicketDetail = {
   labels: ['enhancement', 'ready-for-agent'],
   assignees: ['alice'],
   comments: [
-    { author: 'bob', body: '补充验收标准', createdAt: '2026-11-13T09:00:00Z' },
-    { author: 'carol', body: '上一次失败的原因', createdAt: '2026-11-13T10:00:00Z' },
+    { id: '1', author: 'bob', body: '补充验收标准', createdAt: '2026-11-13T09:00:00Z' },
+    { id: '2', author: 'carol', body: '上一次失败的原因', createdAt: '2026-11-13T10:00:00Z' },
   ],
   url: `https://gitea.example.com/${GITEA_REPO}/issues/15`,
   createdAt: '2026-11-12T14:11:22Z',
@@ -785,8 +663,24 @@ describeTrackerContract('Gitea', {
           assignees: ['alice'],
           state: 'open',
         }).tracker,
-      patch: { labels: ['bug'], state: 'closed' },
-      expected: { labels: ['bug'], state: 'closed' },
+      patch: { title: '新的标题', body: '新的正文', labels: ['bug'], state: 'closed' },
+      expected: {
+        title: '新的标题',
+        body: '新的正文',
+        labels: ['bug'],
+        state: 'closed',
+      },
+    },
+    comment: {
+      createTracker: () =>
+        mutableGiteaTracker({
+          labels: ['enhancement', 'ready-for-agent'],
+          assignees: ['alice'],
+          state: 'open',
+        }).tracker,
+      request: GITEA_DETAIL_REQUEST,
+      body: '补充一条结论',
+      expectedId: '3',
     },
   },
   options: {

@@ -27,6 +27,19 @@ afterEach(() => {
   localStorage.clear()
 })
 
+const UNUSED_DETAIL_METHODS: Pick<
+  PanelClient,
+  'getDetail' | 'updateTicket' | 'commentTicket' | 'getOptions' | 'deleteTicket' | 'getAttachment'
+> = {
+  getDetail: () => Promise.reject(new Error('未使用')),
+  updateTicket: () => Promise.reject(new Error('未使用')),
+  commentTicket: () => Promise.reject(new Error('未使用')),
+  getOptions: () =>
+    Promise.resolve({ ok: false, error: { code: 'capability-unsupported', message: '未使用' } }),
+  deleteTicket: () => Promise.reject(new Error('未使用')),
+  getAttachment: () => Promise.reject(new Error('未使用')),
+}
+
 const NOW = Date.parse('2026-11-12T15:00:00Z')
 
 /** 当前登录用户；人员筛选按它匹配。 */
@@ -172,12 +185,7 @@ function fakeClient(
           cleared: 0,
         },
       }),
-    getDetail: () => Promise.reject(new Error('未使用')),
-    updateTicket: () => Promise.reject(new Error('未使用')),
-    getOptions: () =>
-      Promise.resolve({ ok: false, error: { code: 'capability-unsupported', message: '未使用' } }),
-    deleteTicket: () => Promise.reject(new Error('未使用')),
-    getAttachment: () => Promise.reject(new Error('未使用')),
+    ...UNUSED_DETAIL_METHODS,
     envCheck: UNUSED_ENV_CHECK,
   }
   return { client, refreshCalls, fullRefreshCalls, resolveCalls }
@@ -364,15 +372,7 @@ describe('工单列表的阻塞补齐', () => {
             cleared: 0,
           },
         }),
-      getDetail: () => Promise.reject(new Error('未使用')),
-      updateTicket: () => Promise.reject(new Error('未使用')),
-      getOptions: () =>
-        Promise.resolve({
-          ok: false,
-          error: { code: 'capability-unsupported', message: '未使用' },
-        }),
-      deleteTicket: () => Promise.reject(new Error('未使用')),
-      getAttachment: () => Promise.reject(new Error('未使用')),
+      ...UNUSED_DETAIL_METHODS,
       envCheck: UNUSED_ENV_CHECK,
     }
     renderView(client)

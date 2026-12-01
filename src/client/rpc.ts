@@ -24,6 +24,7 @@ import {
   type SnapshotRefreshResult,
   TICKET_DELETE_CONFIRMATION,
   type TicketAttachment,
+  type TicketCommentResult,
   type TicketAuthor,
   type TicketDeleteResult,
   type TicketDetail,
@@ -92,6 +93,13 @@ export interface PanelClient {
     number: number | null,
     patch: TicketPatch,
   ): Promise<RpcResult<TicketUpdateResult>>
+  /** 发表一条评论；成功后由调用方重新读取详情。 */
+  commentTicket(
+    workspaceRoot: string,
+    ref: string,
+    number: number | null,
+    body: string,
+  ): Promise<RpcResult<TicketCommentResult>>
   /** 读取仓库的标签与可分配用户，供补全使用；不支持时返回 capability-unsupported。 */
   getOptions(workspaceRoot: string): Promise<RpcResult<TicketOptions>>
   /** 永久删除一张工单；确认词由界面在用户输入后传入。 */
@@ -152,6 +160,14 @@ export function createPanelClient(t: Translate, fetchImpl: FetchLike = defaultFe
         RPC_METHODS.ticketUpdate,
         { workspaceRoot, ref, number, patch },
         isTicketUpdateResult,
+      ),
+    commentTicket: (workspaceRoot, ref, number, body) =>
+      call(
+        fetchImpl,
+        t,
+        RPC_METHODS.ticketComment,
+        { workspaceRoot, ref, number, body },
+        isTicketCommentResult,
       ),
     getOptions: (workspaceRoot) =>
       call(fetchImpl, t, RPC_METHODS.ticketOptions, { workspaceRoot }, isTicketOptionsResult),
@@ -428,6 +444,7 @@ function isTicketDetail(value: unknown): value is TicketDetail {
   if (!('labels' in value) || !Array.isArray(value.labels)) return false
   if (!('assignees' in value) || !Array.isArray(value.assignees)) return false
   if (!('comments' in value) || !Array.isArray(value.comments)) return false
+  if (!value.comments.every(isTicketComment)) return false
   if (!('url' in value) || !(value.url === null || typeof value.url === 'string')) return false
   if (!('createdAt' in value) || typeof value.createdAt !== 'string') return false
   if (!('updatedAt' in value) || typeof value.updatedAt !== 'string') return false
@@ -435,8 +452,34 @@ function isTicketDetail(value: unknown): value is TicketDetail {
   if (!('capabilities' in value) || typeof value.capabilities !== 'object') return false
   if (value.capabilities === null) return false
   const capabilities = value.capabilities as Record<string, unknown>
-  for (const key of ['labels', 'assignees', 'state', 'link', 'delete'] as const) {
+  for (const key of [
+    'title',
+    'body',
+    'comment',
+    'labels',
+    'assignees',
+    'state',
+    'link',
+    'delete',
+  ] as const) {
     if (typeof capabilities[key] !== 'boolean') return false
+  }
+  return true
+}
+
+/** 一条评论：稳定 id 可空，作者与时间可空，正文必须是字符串。 */
+function isTicketComment(value: unknown): boolean {
+  if (!isObject(value)) return false
+  if (!('id' in value) || !(value.id === null || typeof value.id === 'string')) return false
+  if (!('author' in value) || !(value.author === null || typeof value.author === 'string')) {
+    return false
+  }
+  if (!('body' in value) || typeof value.body !== 'string') return false
+  if (
+    !('createdAt' in value) ||
+    !(value.createdAt === null || typeof value.createdAt === 'string')
+  ) {
+    return false
   }
   return true
 }
@@ -449,6 +492,17 @@ function isTicketUpdateResult(value: unknown): value is RpcResult<TicketUpdateRe
       payload !== null &&
       'applied' in payload &&
       payload.applied === true,
+  )
+}
+
+function isTicketCommentResult(value: unknown): value is RpcResult<TicketCommentResult> {
+  return isRpcResult(
+    value,
+    (payload): payload is TicketCommentResult =>
+      typeof payload === 'object' &&
+      payload !== null &&
+      'created' in payload &&
+      payload.created === true,
   )
 }
 

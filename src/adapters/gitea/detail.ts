@@ -130,6 +130,18 @@ export async function applyGiteaChanges(
   const repository = await readRepository(deps.run, workspaceRoot)
   const current = await readIssue(deps, workspaceRoot, repository, number)
 
+  const editArgs: string[] = []
+  if (patch.title !== undefined) editArgs.push('--title', patch.title)
+  if (patch.body !== undefined) editArgs.push('--description-file', '-')
+  if (editArgs.length > 0) {
+    await callTea(
+      deps.run,
+      workspaceRoot,
+      ['issues', 'edit', String(number), ...editArgs],
+      patch.body === undefined ? undefined : { stdin: patch.body },
+    )
+  }
+
   if (patch.labels !== undefined) {
     const diff = planSetChange(current.labels, patch.labels)
     if (!isEmptyDiff(diff)) {
@@ -162,6 +174,34 @@ export async function applyGiteaChanges(
       String(number),
     ])
   }
+}
+
+/**
+ * 在工单上发表一条评论。
+ *
+ * 走 REST 而不是 `tea comments add`：正文经 stdin 交给 `-F body=@-`，不放进 argv。
+ * @param deps - 命令执行器与分页大小。
+ * @param workspaceRoot - 工作区根目录。
+ * @param reference - 工单引用；必须有数字编号。
+ * @param body - 评论正文。
+ * @throws {TrackerError} 命令失败或工单不存在。
+ */
+export async function createGiteaComment(
+  deps: GiteaDetailDeps,
+  workspaceRoot: string,
+  reference: TicketReference,
+  body: string,
+): Promise<void> {
+  const number = requireTicketNumber(reference)
+  const repository = await readRepository(deps.run, workspaceRoot)
+  const response = await callGiteaApi(
+    deps.run,
+    workspaceRoot,
+    `/repos/${repository.owner}/${repository.name}/issues/${String(number)}/comments`,
+    'POST',
+    { fields: ['-F', 'body=@-'], stdin: body },
+  )
+  ensureDetailSuccess(response, '发表 Gitea 评论')
 }
 
 async function readIssue(
@@ -354,9 +394,11 @@ function parseCommentsPage(body: string): readonly ParsedComment[] {
     if (!isRecord(entry)) continue
     const text = typeof entry.body === 'string' ? entry.body : ''
     if (text.length === 0) continue
+    const id = typeof entry.id === 'number' ? entry.id : null
     comments.push({
-      id: typeof entry.id === 'number' ? entry.id : null,
+      id,
       comment: {
+        id: id === null ? null : String(id),
         author: isRecord(entry.user) ? readOptionalString(entry.user.login) : null,
         body: text,
         createdAt: readOptionalString(entry.created_at),

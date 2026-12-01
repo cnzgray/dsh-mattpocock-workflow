@@ -22,10 +22,11 @@ export const SNAPSHOT_STAGES = {
   blockers: 'blockers',
 } as const
 
-/** 工单日志的动作：读详情或提交变更。 */
+/** 工单日志的动作：读详情、提交变更或发表评论。 */
 export const TICKET_ACTIONS = {
   get: 'get',
   update: 'update',
+  comment: 'comment',
   options: 'options',
   delete: 'delete',
   attachment: 'attachment',

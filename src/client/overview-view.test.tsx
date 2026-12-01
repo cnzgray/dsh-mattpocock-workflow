@@ -236,6 +236,7 @@ function fakeClient(
     envCheck: () => Promise.resolve({ ok: true, result: ENV_CHECK }),
     getDetail: () => Promise.reject(new Error('未使用')),
     updateTicket: () => Promise.reject(new Error('未使用')),
+    commentTicket: () => Promise.reject(new Error('未使用')),
     getOptions: () => Promise.reject(new Error('未使用')),
     deleteTicket: () => Promise.reject(new Error('未使用')),
     getAttachment: () => Promise.reject(new Error('未使用')),

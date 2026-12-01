@@ -8,7 +8,7 @@ import { CommandError } from '../../core/tracker-error.ts'
 import {
   GITLAB_LABELS_OUTPUT,
   GITLAB_MEMBERS_OUTPUT,
-  GITLAB_NOTES_OUTPUT,
+  GITLAB_NOTES,
   GITLAB_REMOTES_OUTPUT,
   gitlabIssueDetail,
 } from './fixtures.ts'
@@ -21,6 +21,9 @@ export interface MutableGitlabIssue {
   labels: string[]
   assignees: string[]
   state: 'opened' | 'closed'
+  title?: string
+  body?: string
+  comments?: readonly Record<string, unknown>[]
   /** 删除后详情按 404 处理。 */
   deleted?: boolean
   /** 项目 access_level；默认 Owner（50）。 */
@@ -33,11 +36,11 @@ export function gitlabDetailOutput(issue: MutableGitlabIssue): string {
   return JSON.stringify(
     gitlabIssueDetail({
       iid: 15,
-      title: '右侧栏任务面板 MVP',
+      title: issue.title ?? '右侧栏任务面板 MVP',
       state: issue.state,
       labels: issue.labels,
       assignees: issue.assignees,
-      description: '## 目标\n\n在面板里看工单。',
+      description: issue.body ?? '## 目标\n\n在面板里看工单。',
     }),
   )
 }
@@ -48,20 +51,20 @@ function mutableGitlabRunner(issue: MutableGitlabIssue): {
   readonly calls: string[][]
 } {
   const calls: string[][] = []
-  const runner: CommandRunner = (command, args) => {
+  const runner: CommandRunner = (command, args, options) => {
     calls.push([command, ...args])
     if (command === 'git') return Promise.resolve({ stdout: GITLAB_REMOTES_OUTPUT, stderr: '' })
 
     if (args[0] === 'api') {
       if (args[1] === '--method') {
-        return Promise.resolve(apiResponse(args[3] ?? '', issue, args[2]))
+        return Promise.resolve(apiResponse(args[3] ?? '', issue, args[2], options?.stdin))
       }
       return Promise.resolve(apiResponse(args[1] ?? '', issue))
     }
 
     switch (args[1] ?? '') {
       case 'update':
-        applyGitlabUpdate(issue, args)
+        applyGitlabUpdate(issue, args, options)
         return Promise.resolve({ stdout: '', stderr: '' })
       case 'close':
         issue.state = 'closed'
@@ -82,6 +85,7 @@ function apiResponse(
   endpoint: string,
   issue: MutableGitlabIssue,
   method?: string,
+  stdin?: string,
 ): {
   readonly stdout: string
   readonly stderr: string
@@ -101,7 +105,28 @@ function apiResponse(
   }
   if (endpoint.includes('/labels?')) return { stdout: GITLAB_LABELS_OUTPUT, stderr: '' }
   if (endpoint.includes('/members/all?')) return { stdout: GITLAB_MEMBERS_OUTPUT, stderr: '' }
-  if (endpoint.includes('/notes?')) return { stdout: GITLAB_NOTES_OUTPUT, stderr: '' }
+  if (endpoint.endsWith('/notes') && method === 'POST') {
+    const parsed: unknown = typeof stdin === 'string' ? JSON.parse(stdin) : undefined
+    const body =
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'body' in parsed &&
+      typeof parsed.body === 'string'
+        ? parsed.body
+        : ''
+    const note = {
+      id: 201,
+      system: false,
+      body,
+      author: { username: 'me', name: 'me' },
+      created_at: '2026-11-13T11:00:00Z',
+    }
+    issue.comments = [...(issue.comments ?? GITLAB_NOTES), note]
+    return { stdout: JSON.stringify(note), stderr: '' }
+  }
+  if (endpoint.includes('/notes?')) {
+    return { stdout: JSON.stringify(issue.comments ?? GITLAB_NOTES), stderr: '' }
+  }
   if (endpoint === `${GITLAB_PROJECT_ENDPOINT}/issues/15`) {
     if (issue.deleted === true) {
       throw new CommandError('failed', 'glab 退出码 1', 'glab: 404 Not Found', 1)
@@ -121,12 +146,18 @@ function projectOutput(issue: MutableGitlabIssue): string {
   })
 }
 
-function applyGitlabUpdate(issue: MutableGitlabIssue, args: readonly string[]): void {
+function applyGitlabUpdate(
+  issue: MutableGitlabIssue,
+  args: readonly string[],
+  options?: { readonly stdin?: string },
+): void {
   const assignees: string[] = []
 
   for (let index = 3; index + 1 < args.length; index += 2) {
     const flag = args[index]
     const value = args[index + 1] ?? ''
+    if (flag === '--title') issue.title = value
+    if (flag === '--description-file') issue.body = options?.stdin ?? ''
     if (flag === '--label') issue.labels = unique([...issue.labels, ...value.split(',')])
     if (flag === '--unlabel') {
       const removed = value.split(',')

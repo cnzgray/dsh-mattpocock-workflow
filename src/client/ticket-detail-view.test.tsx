@@ -86,7 +86,9 @@ describe('工单详情视图', () => {
         backend: 'gitlab',
         body: `![工资明细](${path})`,
         uploadsBaseUrl: 'https://gitlab.chyait.top/-/project/216/uploads/',
-        comments: [{ author: 'bob', body: `再看一次 ![工资明细](${path})`, createdAt: null }],
+        comments: [
+          { id: 'c1', author: 'bob', body: `再看一次 ![工资明细](${path})`, createdAt: null },
+        ],
       }),
       undefined,
       { [path]: { ok: true, result: { mediaType: 'image/png', base64: 'iVBORw0KGgo=' } } },
@@ -411,8 +413,17 @@ describe('工单详情的后端能力', () => {
       url: null,
       assignees: [],
       labels: ['ready-for-agent'],
-      comments: [{ author: null, body: '本地讨论记录', createdAt: null }],
-      capabilities: { labels: false, assignees: false, state: false, link: false, delete: false },
+      comments: [{ id: null, author: null, body: '本地讨论记录', createdAt: null }],
+      capabilities: {
+        title: false,
+        body: false,
+        comment: false,
+        labels: false,
+        assignees: false,
+        state: false,
+        link: false,
+        delete: false,
+      },
     })
     const backend = fakeBackend(local)
     renderView(backend.client, {
@@ -423,7 +434,7 @@ describe('工单详情的后端能力', () => {
     // 本地 Markdown 没有数字编号，读取详情时传 null。
     expect(backend.detailCalls).toEqual([['/repo', local.ref, null]])
     expect(element('detail-unsupported-note').textContent).toBe(
-      '当前后端（本地）不支持修改标签、修改分配人、关闭或重开、提供链接地址。',
+      '当前后端（本地）不支持修改标题、修改正文、发表评论、修改标签、修改分配人、关闭或重开、提供链接地址。',
     )
     expect(screen.queryByTestId('label-edit')).toBeNull()
     expect(screen.queryByTestId('assignee-edit')).toBeNull()
@@ -466,7 +477,7 @@ describe('工单详情的后端能力', () => {
       fakeBackend(
         detail({
           body: '## 规格\n\n- 第一条\n- 第二条',
-          comments: [{ author: 'bob', body: '见 `src/core`', createdAt: null }],
+          comments: [{ id: 'c1', author: 'bob', body: '见 `src/core`', createdAt: null }],
         }),
       ).client,
     )
@@ -610,7 +621,16 @@ describe('添加标签与分配人时的补全', () => {
   it('后端不能改标签时不读取候选', async () => {
     const backend = fakeBackend(
       detail({
-        capabilities: { labels: false, assignees: false, state: false, link: true, delete: false },
+        capabilities: {
+          title: false,
+          body: false,
+          comment: false,
+          labels: false,
+          assignees: false,
+          state: false,
+          link: true,
+          delete: false,
+        },
       }),
     )
     renderView(backend.client)

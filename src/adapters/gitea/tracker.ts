@@ -30,7 +30,7 @@ import type {
 } from '../../core/ticket.ts'
 import { TrackerError } from '../../core/tracker-error.ts'
 import { deleteGiteaTicket, readGiteaDeletePermission } from './delete.ts'
-import { applyGiteaChanges, readGiteaDetail } from './detail.ts'
+import { applyGiteaChanges, createGiteaComment, readGiteaDetail } from './detail.ts'
 import { readGiteaOptions } from './options.ts'
 import { parseDependencies, parseIssuesPage, parseViewer, type ParsedIssue } from './parse.ts'
 import { callGiteaApi, ensureSuccess, readRepository, type GiteaRepository } from './shared.ts'
@@ -111,6 +111,9 @@ export function createGiteaTracker(deps: GiteaTrackerDeps): Tracker {
 
     updateTicket: (workspaceRoot, reference, patch) =>
       applyGiteaChanges(detailDeps, workspaceRoot, reference, patch),
+
+    createComment: (workspaceRoot, reference, body) =>
+      createGiteaComment(detailDeps, workspaceRoot, reference, body),
 
     fetchOptions: (workspaceRoot) => readGiteaOptions(deps, workspaceRoot),
 

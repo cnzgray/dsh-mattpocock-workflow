@@ -6,7 +6,8 @@
  */
 import * as React from 'react'
 
-import type { TicketComment, TicketDetail } from '../protocol/tracker.ts'
+import type { TicketComment, TicketDetail, TicketPatch } from '../protocol/tracker.ts'
+import { formatTime } from './format-time.ts'
 import { useI18n } from './i18n.tsx'
 import type { AttachmentLoader } from './attachment-loader.ts'
 import { MarkdownBody, type MarkdownAttachments } from './markdown-body.tsx'
@@ -22,6 +23,7 @@ import {
   TIMELINE_STYLE,
   TIMELINE_TIME_STYLE,
 } from './ticket-timeline-styles.ts'
+import { EditableBody, CommentComposer } from './ticket-detail-editors.tsx'
 import { Avatar } from './ticket-visuals.tsx'
 
 /** 正文卡片加全部评论。 */
@@ -29,6 +31,10 @@ export function Timeline(props: {
   readonly detail: TicketDetail
   /** 正文与评论里后端上传图片的取图函数；详情没有补全前缀时不使用。 */
   readonly loadAttachment?: AttachmentLoader | undefined
+  /** 有写请求进行中：正文编辑器与评论发布按钮禁用。 */
+  readonly busy: boolean
+  readonly onApply: (patch: TicketPatch) => Promise<boolean>
+  readonly onComment: (body: string) => Promise<boolean>
 }): React.ReactElement {
   const { t } = useI18n()
   const { detail, loadAttachment } = props
@@ -52,13 +58,13 @@ export function Timeline(props: {
         isTicketAuthor={false}
         ariaLabel={t('detail.bodyLabel')}
       >
-        {detail.body.trim().length === 0 ? (
-          <div data-testid="detail-no-body" style={TIMELINE_EMPTY_STYLE}>
-            {t('detail.noBody')}
-          </div>
-        ) : (
-          <MarkdownBody testId="detail-body" source={detail.body} attachments={attachments} />
-        )}
+        <EditableBody
+          body={detail.body}
+          editable={detail.capabilities.body}
+          busy={props.busy}
+          attachments={attachments}
+          onApply={props.onApply}
+        />
       </TimelineCard>
       <section data-testid="detail-comments" aria-label={t('detail.commentsAria', { count })}>
         {count === 0 ? (
@@ -71,7 +77,9 @@ export function Timeline(props: {
         ) : (
           detail.comments.map((comment, index) => (
             <CommentCard
-              key={`${comment.author ?? ''}:${comment.createdAt ?? ''}:${String(index)}`}
+              key={
+                comment.id ?? `${comment.author ?? ''}:${comment.createdAt ?? ''}:${String(index)}`
+              }
               comment={comment}
               ticketAuthor={detail.author}
               attachments={attachments}
@@ -79,6 +87,9 @@ export function Timeline(props: {
           ))
         )}
       </section>
+      {detail.capabilities.comment ? (
+        <CommentComposer busy={props.busy} onSubmit={props.onComment} />
+      ) : null}
     </div>
   )
 }
@@ -140,14 +151,4 @@ function TimelineCard(props: {
       <div style={TIMELINE_CARD_BODY_STYLE}>{props.children}</div>
     </article>
   )
-}
-
-/**
- * 把 ISO 时间截成 `YYYY-MM-DD HH:mm`；不是 ISO 格式时原样返回。
- * @param value - 后端给的时间字符串。
- * @returns 显示用的时间。
- */
-export function formatTime(value: string): string {
-  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(value)
-  return match === null ? value : `${match[1] ?? ''} ${match[2] ?? ''}`
 }

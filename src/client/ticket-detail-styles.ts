@@ -212,6 +212,30 @@ export const DETAIL_INPUT_STYLE: CSSProperties = {
   lineHeight: CONTROL_LINE_HEIGHT,
 }
 
+/** 字段编辑行：输入框与保存 / 取消按钮，窄面板时折行。 */
+export const DETAIL_EDIT_ROW_STYLE: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  gap: 6,
+}
+
+/** 正文与评论的多行编辑区；高度可拖，字号与正文一致。 */
+export const DETAIL_TEXTAREA_STYLE: CSSProperties = {
+  boxSizing: 'border-box',
+  width: '100%',
+  minHeight: 96,
+  padding: '6px 8px',
+  border: `1px solid ${COLORS.borderStrong}`,
+  borderRadius: 6,
+  background: COLORS.surface,
+  color: COLORS.text,
+  font: 'inherit',
+  fontSize: 12,
+  lineHeight: '18px',
+  resize: 'vertical',
+}
+
 /** 详情里的次级按钮：和输入框同高，字号同 12px。 */
 export const DETAIL_BUTTON_STYLE: CSSProperties = {
   ...BUTTON_STYLE,

@@ -243,7 +243,10 @@ function applyDetailRead(options: {
 export interface TicketMutation {
   readonly busy: boolean
   readonly error: RpcErrorBody | null
-  readonly apply: (patch: TicketPatch) => void
+  /** 提交补丁；返回写请求是否被后端接受。 */
+  readonly apply: (patch: TicketPatch) => Promise<boolean>
+  /** 发表评论；返回写请求是否被后端接受。 */
+  readonly comment: (body: string) => Promise<boolean>
 }
 
 export function useTicketMutation(
@@ -263,23 +266,18 @@ export function useTicketMutation(
   const [error, setError] = React.useState<RpcErrorBody | null>(null)
   const running = React.useRef(false)
 
-  const apply = (patch: TicketPatch): void => {
-    if (running.current) return
+  const runWrite = (write: () => Promise<RpcResult<unknown>>): Promise<boolean> => {
+    if (running.current) return Promise.resolve(false)
     running.current = true
     setBusy(true)
     setError(null)
 
-    void (async () => {
+    return (async () => {
       try {
-        const result = await client.updateTicket(
-          options.workspaceRoot,
-          options.ref,
-          options.number,
-          patch,
-        )
+        const result = await write()
         if (!result.ok) {
           setError(result.error)
-          return
+          return false
         }
 
         // 写已落地：详情复查与列表刷新同时进行，任一失败都不影响另一项。
@@ -299,9 +297,10 @@ export function useTicketMutation(
         }
         if (!fresh.ok) {
           setError(fresh.error)
-          return
+          return true
         }
         options.onUpdated(fresh.result)
+        return true
       } finally {
         running.current = false
         setBusy(false)
@@ -309,7 +308,18 @@ export function useTicketMutation(
     })()
   }
 
-  return { busy, error, apply }
+  return {
+    busy,
+    error,
+    apply: (patch) =>
+      runWrite(() =>
+        client.updateTicket(options.workspaceRoot, options.ref, options.number, patch),
+      ),
+    comment: (body) =>
+      runWrite(() =>
+        client.commentTicket(options.workspaceRoot, options.ref, options.number, body),
+      ),
+  }
 }
 
 export function useEscapeKey(onBack: () => void): void {

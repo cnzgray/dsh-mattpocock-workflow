@@ -30,13 +30,7 @@ import { useI18n } from './i18n.tsx'
 import type { PromptInjection } from './injection.ts'
 import { ManualSkillsMenu } from './manual-skills.tsx'
 import type { PanelClient } from './rpc.ts'
-import {
-  BACKEND_BADGE_STYLE,
-  BUTTON_STYLE,
-  EMPTY_STYLE,
-  ERROR_STYLE,
-  STATUS_DOT_STYLE,
-} from './task-panel-styles.ts'
+import { BACKEND_BADGE_STYLE, BUTTON_STYLE, EMPTY_STYLE, ERROR_STYLE } from './task-panel-styles.ts'
 import {
   BlockersSection,
   blockerItems,
@@ -45,6 +39,7 @@ import {
 } from './ticket-blockers.tsx'
 import { DeleteConfirm, MoreMenu } from './ticket-delete.tsx'
 import { TicketHeaderAction } from './ticket-header-action.tsx'
+import { TitleBlock } from './ticket-detail-editors.tsx'
 import {
   CopyFailure,
   HeaderActions,
@@ -74,16 +69,9 @@ import {
   DETAIL_REFRESH_ERROR_STYLE,
   DETAIL_ROOT_STYLE,
   DETAIL_SCROLL_STYLE,
-  DETAIL_STACK_STYLE,
-  DETAIL_TITLE_STYLE,
 } from './ticket-detail-styles.ts'
-import { Timeline, formatTime } from './ticket-timeline.tsx'
+import { Timeline } from './ticket-timeline.tsx'
 import { createAttachmentLoader, type AttachmentLoader } from './attachment-loader.ts'
-import {
-  STATE_PILL_STYLES,
-  TITLE_META_NAME_STYLE,
-  TITLE_META_ROW_STYLE,
-} from './ticket-timeline-styles.ts'
 import { useTicketActions } from './ticket-actions.ts'
 
 /** 详情要打开的工单：引用与编号负责读取，快照行只用于头部判定。 */
@@ -194,6 +182,7 @@ export function TicketDetailView(props: TicketDetailViewProps): React.ReactEleme
         blockersExpanded={blockersExpanded}
         onOpenBlocker={props.onOpenBlocker}
         onApply={mutation.apply}
+        onComment={mutation.comment}
       />
     </div>
   )
@@ -280,7 +269,8 @@ function DetailStage(props: {
   readonly blockers: readonly BlockerItem[]
   readonly blockersExpanded: boolean
   readonly onOpenBlocker: (ref: string) => void
-  readonly onApply: (patch: TicketPatch) => void
+  readonly onApply: (patch: TicketPatch) => Promise<boolean>
+  readonly onComment: (body: string) => Promise<boolean>
 }): React.ReactElement {
   const { t } = useI18n()
   const { detail } = props
@@ -299,6 +289,7 @@ function DetailStage(props: {
         blockersExpanded={props.blockersExpanded}
         onOpenBlocker={props.onOpenBlocker}
         onApply={props.onApply}
+        onComment={props.onComment}
       />
     )
   }
@@ -443,7 +434,8 @@ function DetailContent(props: {
   readonly blockers: readonly BlockerItem[]
   readonly blockersExpanded: boolean
   readonly onOpenBlocker: (ref: string) => void
-  readonly onApply: (patch: TicketPatch) => void
+  readonly onApply: (patch: TicketPatch) => Promise<boolean>
+  readonly onComment: (body: string) => Promise<boolean>
 }): React.ReactElement {
   const { t } = useI18n()
   const { detail, deletion } = props
@@ -471,46 +463,20 @@ function DetailContent(props: {
           {props.notice}
         </div>
       )}
-      <TitleBlock detail={detail} />
+      <TitleBlock detail={detail} busy={props.busy} onApply={props.onApply} />
       <PropertyStrip {...fieldProps} options={props.options} />
       {props.mutationError === null ? null : (
         <div role="alert" data-testid="detail-error" style={DETAIL_ERROR_STYLE}>
           {errorText(props.mutationError, t)}
         </div>
       )}
-      <Timeline detail={detail} loadAttachment={props.loadAttachment} />
-    </div>
-  )
-}
-
-const NOWRAP_STYLE: React.CSSProperties = { whiteSpace: 'nowrap' }
-
-/** 标题、实心状态徽标，以及“谁在何时创建、更新时间、几条评论”。 */
-function TitleBlock(props: { readonly detail: TicketDetail }): React.ReactElement {
-  const { t } = useI18n()
-  const { detail } = props
-  return (
-    <div style={DETAIL_STACK_STYLE}>
-      <h2 data-testid="detail-title" title={detail.title} style={DETAIL_TITLE_STYLE}>
-        {detail.title}
-      </h2>
-      <div data-testid="detail-meta" style={TITLE_META_ROW_STYLE}>
-        <span data-testid="detail-state" style={STATE_PILL_STYLES[detail.state]}>
-          <span style={STATUS_DOT_STYLE} aria-hidden="true" />
-          {t(detail.state === 'open' ? 'detail.state.open' : 'detail.state.closed')}
-        </span>
-        {/* 每段整体不断行，分隔点跟在上一段末尾，换行时新行不会以“·”开头。 */}
-        <span style={NOWRAP_STYLE}>
-          {detail.author === null ? null : (
-            <span style={TITLE_META_NAME_STYLE}>{detail.author} </span>
-          )}
-          {t('detail.createdAt', { time: formatTime(detail.createdAt) })} ·
-        </span>
-        <span style={NOWRAP_STYLE}>
-          {t('detail.updatedAt', { time: formatTime(detail.updatedAt) })} ·
-        </span>
-        <span style={NOWRAP_STYLE}>{t('detail.comments', { count: detail.comments.length })}</span>
-      </div>
+      <Timeline
+        detail={detail}
+        loadAttachment={props.loadAttachment}
+        busy={props.busy}
+        onApply={props.onApply}
+        onComment={props.onComment}
+      />
     </div>
   )
 }

@@ -19,6 +19,7 @@ import {
   type SetDiff,
 } from '../../core/ticket-detail.ts'
 import type {
+  CommandOptions,
   CommandRunner,
   TicketComment,
   TicketDetail,
@@ -95,6 +96,20 @@ export async function applyGithubChanges(
   const repoArgs = ['--repo', repositoryLabel(repository)]
   const current = await readDetailWithRepository(deps, workspaceRoot, repository, reference)
 
+  const editArgs: string[] = []
+  if (patch.title !== undefined) editArgs.push('--title', patch.title)
+  if (patch.body !== undefined) editArgs.push('--body-file', '-')
+  if (editArgs.length > 0) {
+    await editIssue(
+      deps.run,
+      workspaceRoot,
+      number,
+      repoArgs,
+      editArgs,
+      patch.body === undefined ? undefined : { stdin: patch.body },
+    )
+  }
+
   if (patch.labels !== undefined) {
     const diff = planSetChange(current.labels, patch.labels)
     await editIssue(deps.run, workspaceRoot, number, repoArgs, [
@@ -125,24 +140,55 @@ function assigneeChange(current: readonly string[], patch: TicketPatch): SetDiff
   return planSetChange(current, patch.assignees, patch.assignSelf === true ? '@me' : null)
 }
 
+/**
+ * 在工单上发表一条评论。
+ * @param deps - 命令执行器。
+ * @param workspaceRoot - 工作区根目录。
+ * @param reference - 工单引用；必须有数字编号。
+ * @param body - 评论正文，经 stdin 交给 `--body-file -`。
+ * @throws {TrackerError} 命令失败或工单不存在。
+ */
+export async function createGithubComment(
+  deps: GithubDetailDeps,
+  workspaceRoot: string,
+  reference: TicketReference,
+  body: string,
+): Promise<void> {
+  const number = requireTicketNumber(reference)
+  const repository = await readRepository(deps.run, workspaceRoot)
+  await callGhDetail(
+    deps.run,
+    workspaceRoot,
+    ['issue', 'comment', String(number), '--body-file', '-', '--repo', repositoryLabel(repository)],
+    { stdin: body },
+  )
+}
+
 async function editIssue(
   run: CommandRunner,
   workspaceRoot: string,
   number: number,
   repoArgs: readonly string[],
   flags: readonly string[],
+  options?: CommandOptions,
 ): Promise<void> {
   if (flags.length === 0) return
-  await callGhDetail(run, workspaceRoot, ['issue', 'edit', String(number), ...flags, ...repoArgs])
+  await callGhDetail(
+    run,
+    workspaceRoot,
+    ['issue', 'edit', String(number), ...flags, ...repoArgs],
+    options,
+  )
 }
 
 async function callGhDetail(
   run: CommandRunner,
   workspaceRoot: string,
   args: readonly string[],
+  options?: CommandOptions,
 ): Promise<string> {
   try {
-    return await callGh(run, workspaceRoot, args)
+    return await callGh(run, workspaceRoot, args, options)
   } catch (error) {
     if (
       error instanceof TrackerError &&
@@ -200,6 +246,7 @@ function readComments(value: unknown): readonly TicketComment[] {
     const body = typeof entry.body === 'string' ? entry.body : ''
     if (body.length === 0) continue
     comments.push({
+      id: readOptionalString(entry.id),
       author: isRecord(entry.author) ? readOptionalString(entry.author.login) : null,
       body,
       createdAt: readOptionalString(entry.createdAt),

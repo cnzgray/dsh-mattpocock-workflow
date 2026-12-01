@@ -3,7 +3,7 @@
  * `TrackerError`。列表、阻塞补齐、详情与变更四处共用一份。
  */
 import { parseRemotes, pickRemoteAddress, type RepositoryAddress } from '../../core/remote.ts'
-import type { CommandRunner } from '../../core/ticket.ts'
+import type { CommandOptions, CommandRunner } from '../../core/ticket.ts'
 import { CommandError, TrackerError, commandFailureDetail } from '../../core/tracker-error.ts'
 import { encodeProjectPath } from './parse.ts'
 
@@ -89,9 +89,10 @@ export async function callGlab(
   run: CommandRunner,
   workspaceRoot: string,
   args: readonly string[],
+  options?: CommandOptions,
 ): Promise<string> {
   try {
-    return (await run('glab', args, { cwd: workspaceRoot })).stdout
+    return (await run('glab', args, { cwd: workspaceRoot, ...options })).stdout
   } catch (error) {
     throw mapGlabError(error)
   }
@@ -125,13 +126,13 @@ export function mapGlabError(error: unknown): TrackerError {
     }
     return new TrackerError(
       'fetch-failed',
-      `读取 GitLab 工单失败：${commandFailureDetail(error)}`,
+      `操作 GitLab 工单失败：${commandFailureDetail(error)}`,
       {
         cause: error,
       },
     )
   }
-  return new TrackerError('fetch-failed', '读取 GitLab 工单失败。', { cause: error })
+  return new TrackerError('fetch-failed', '操作 GitLab 工单失败。', { cause: error })
 }
 
 function isAuthenticationFailure(stderr: string): boolean {

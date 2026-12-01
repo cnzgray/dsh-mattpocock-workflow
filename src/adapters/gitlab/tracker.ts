@@ -34,7 +34,7 @@ import type {
 import { TrackerError } from '../../core/tracker-error.ts'
 import { readGitlabAttachment } from './attachment.ts'
 import { deleteGitlabTicket, readGitlabDeletePermission } from './delete.ts'
-import { applyGitlabChanges, readGitlabDetail } from './detail.ts'
+import { applyGitlabChanges, createGitlabComment, readGitlabDetail } from './detail.ts'
 import { readWorkItemParents } from './hierarchy.ts'
 import { readGitlabOptions } from './options.ts'
 import {
@@ -151,6 +151,9 @@ export function createGitlabTracker(deps: GitlabTrackerDeps): Tracker {
 
     updateTicket: (workspaceRoot, reference, patch) =>
       applyGitlabChanges(detailDeps, workspaceRoot, reference, patch),
+
+    createComment: (workspaceRoot, reference, body) =>
+      createGitlabComment(detailDeps, workspaceRoot, reference, body),
 
     fetchOptions: (workspaceRoot) => readGitlabOptions(detailDeps, workspaceRoot),
 

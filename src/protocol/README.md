@@ -13,6 +13,7 @@ RPC 方法：
 - `ticket.get`：读取单张工单详情，参数是 `{ workspaceRoot, ref, number }`；跨仓库详情再加可选的
   `repository: 'owner/name'`（只有 Gitea 支持，返回的详情只读）；
 - `ticket.update`：提交一次变更补丁，参数在详情参数上再加 `patch`，成功返回 `{ applied: true }`；
+- `ticket.comment`：在工单上发表一条评论，参数在详情参数上再加 `body`，成功返回 `{ created: true }`；
   带 `repository` 的跨仓库引用会被拒绝，避免改到本地同号票；
 - `ticket.options`：读取仓库的标签与可分配用户，参数是 `{ workspaceRoot }`，返回 `TicketOptions`；
 - `ticket.delete`：永久删除一张工单，参数在详情参数上再加 `confirm: 'delete'`，成功返回 `{ deleted: true }`。

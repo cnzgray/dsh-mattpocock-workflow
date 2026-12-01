@@ -140,6 +140,11 @@ export interface TicketReference {
 
 /** 一条工单评论。本地 Markdown 的评论没有作者与时间，两项为 null。 */
 export interface TicketComment {
+  /**
+   * 后端原生稳定 id，字符串化后按不透明标识使用；只在「后端实例 + 仓库 + 这张票」
+   * 内唯一。本地 Markdown 的评论是段落，没有服务端身份，为 null。
+   */
+  readonly id: string | null
   readonly author: string | null
   readonly body: string
   readonly createdAt: string | null
@@ -179,6 +184,10 @@ export interface TicketDetail {
  * 语义差异全部收敛在适配器一层。字段省略表示不改这一项。
  */
 export interface TicketPatch {
+  /** 期望的标题；空白标题由宿主按无效参数拒绝。 */
+  readonly title?: string | undefined
+  /** 期望的正文；空字符串表示清空正文。 */
+  readonly body?: string | undefined
   /** 期望的标签集合。 */
   readonly labels?: readonly string[] | undefined
   /** 期望的分配人集合（远端用户名）。 */
@@ -253,17 +262,25 @@ export interface Tracker {
    */
   fetchDetail?: (workspaceRoot: string, reference: TicketReference) => Promise<TicketDetail>
   /**
-   * 可选能力：应用一次变更补丁（标签、分配人、开闭状态）。
+   * 可选能力：应用一次变更补丁（标题、正文、标签、分配人、开闭状态）。
    *
-   * 补丁表达目标集合；适配器按各自 CLI 的语义落地，成功后不返回新值——
-   * 界面会重新读取详情，确认后端真的接受了这次变更。不实现该能力的后端
-   * 没有任何写操作；业务失败抛 {@link TrackerError}。
+   * 补丁表达目标状态；适配器按各自 CLI 的语义落地，成功后不返回新值——
+   * 界面会重新读取详情，确认后端真的接受了这次变更。实现该方法的后端必须
+   * 支持补丁里的全部字段；只支持一部分的后端不应实现它。不实现该能力的后端
+   * 没有任何属性写操作；业务失败抛 {@link TrackerError}。
    */
   updateTicket?: (
     workspaceRoot: string,
     reference: TicketReference,
     patch: TicketPatch,
   ) => Promise<void>
+  /**
+   * 可选能力：在工单上发表一条评论。
+   *
+   * 只追加，不返回新评论；宿主成功后让界面重新读取详情。不实现该能力的后端
+   * 没有评论写操作；业务失败抛 {@link TrackerError}。
+   */
+  createComment?: (workspaceRoot: string, reference: TicketReference, body: string) => Promise<void>
   /**
    * 可选能力：读取仓库的标签（含颜色）与可分配用户，供补全使用。
    * 不实现该能力的后端没有补全；业务失败抛 {@link TrackerError}。
@@ -324,6 +341,11 @@ export type CommandRunner = (
 /** 一次命令的执行选项。 */
 export interface CommandOptions {
   readonly cwd?: string
+  /**
+   * 标准输入的 UTF-8 文本。执行器可把它交给进程的 stdin；正文与评论可达 1 MB，
+   * 不走 argv 以免触到命令行长度上限。
+   */
+  readonly stdin?: string
   /**
    * 标准输出的交付形式。默认 `text`；`base64` 用于二进制响应（如图片附件）：
    * 子进程服务只交付 UTF-8 文本，原始字节会被解码坏，所以由执行器把输出转成 base64 再收集。
