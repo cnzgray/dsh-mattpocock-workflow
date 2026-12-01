@@ -46,24 +46,60 @@ describe('Gitea 工单后端', () => {
     expect(snapshot.viewer).toBeNull()
   })
 
-  it('窗口按更新时间倒序取页，够数就停并给出总数', async () => {
+  it('远端按创建时间跨页返回时仍取全局最近更新窗口', async () => {
+    const remoteIssues = (
+      [
+        [55, '2026-12-01T16:43:32+08:00', '2026-12-01T17:29:44+08:00'],
+        [54, '2026-12-01T11:30:21+08:00', '2026-12-01T11:30:38+08:00'],
+        [53, '2026-11-30T15:18:43+08:00', '2026-11-30T15:52:26+08:00'],
+        [52, '2026-11-30T12:03:34+08:00', '2026-11-30T12:03:34+08:00'],
+        [45, '2026-11-26T17:35:11+08:00', '2026-11-30T23:13:37+08:00'],
+      ] as const
+    ).map(([number, createdAt, updatedAt]) =>
+      giteaIssue({ number, title: `远端 ${String(number)}`, createdAt, updatedAt }),
+    )
     const recorded = recordedRunner({
-      issues: (page) =>
-        page === 1
-          ? apiCall([giteaIssue({ number: 15, title: '第一页' })], 250)
-          : apiCall([giteaIssue({ number: 16, title: '第二页' })], 250),
+      issues: (page) => apiCall(remoteIssues.slice((page - 1) * 2, page * 2), remoteIssues.length),
     })
-    const tracker = createGiteaTracker({ run: recorded.runner, now: () => NOW, pageSize: 1 })
+    const tracker = createGiteaTracker({ run: recorded.runner, now: () => NOW, pageSize: 2 })
 
-    const snapshot = await tracker.fetchSnapshot('/workspace', 2)
+    const snapshot = await tracker.fetchSnapshot('/workspace', 3)
 
-    expect(snapshot.tickets.map((ticket) => ticket.ref)).toEqual(['#15', '#16'])
-    expect(snapshot.windowLimit).toBe(2)
-    expect(snapshot.total).toBe(250)
-    // 依赖查询会在列表之后补；列表请求按 page 参数区分。
+    expect(snapshot.tickets.map((ticket) => ticket.ref)).toEqual(['#55', '#54', '#45'])
+    expect(snapshot.loaded).toBe(3)
+    expect(snapshot.windowLimit).toBe(3)
+    expect(snapshot.total).toBe(5)
+    // 必须读完全部三页；只排序提前截断的前两页仍会漏掉远端 45。
     const listCalls = recorded.calls.filter((call) => call.some((arg) => arg.includes('/issues?')))
-    expect(listCalls).toHaveLength(2)
-    expect(listCalls[0]?.join(' ')).toContain('sort=recentupdate')
+    expect(listCalls).toHaveLength(3)
+  })
+
+  it('无窗口列表也不依赖远端排序', async () => {
+    const recorded = recordedRunner({
+      issues: () =>
+        apiCall(
+          [
+            giteaIssue({
+              number: 53,
+              title: '较早更新',
+              updatedAt: '2026-11-30T15:52:26+08:00',
+            }),
+            giteaIssue({
+              number: 45,
+              title: '较近更新',
+              updatedAt: '2026-11-30T23:13:37+08:00',
+            }),
+          ],
+          2,
+        ),
+    })
+    const tracker = createGiteaTracker({ run: recorded.runner, now: () => NOW })
+
+    const snapshot = await tracker.fetchSnapshot('/workspace')
+
+    expect(snapshot.tickets.map((ticket) => ticket.ref)).toEqual(['#45', '#53'])
+    expect(snapshot.loaded).toBe(2)
+    expect(snapshot.total).toBe(2)
   })
 
   it('自建实例的头像按远端协议与端口补成绝对地址', async () => {

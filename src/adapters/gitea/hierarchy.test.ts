@@ -66,8 +66,8 @@ describe('Gitea 正文约定的父子关系', () => {
       snapshot.tickets.map((ticket) => [ticket.ref, ticket.parent, ticket.openBlockers]),
     ).toEqual([
       ['#15', undefined, 0],
-      ['#17', '#15', 0],
       ['#16', '#15', 1],
+      ['#17', '#15', 0],
     ])
   })
 })

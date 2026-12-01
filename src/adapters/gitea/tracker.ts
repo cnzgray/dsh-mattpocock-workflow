@@ -207,7 +207,7 @@ async function readViewer(deps: GiteaTrackerDeps, workspaceRoot: string): Promis
  *
  * `since` 给了就只取该时刻之后更新过的票：同一路径、同样的过滤条件，
  * 只多一个时间窗口，这样增量与全量覆盖的是同一批工单。
- * `window` 给了就按更新时间倒序读到窗口覆盖为止；省略表示读到拿全。
+ * Gitea 可能忽略排序参数，必须读完候选页、本地排序后才能截取窗口。
  */
 async function readIssues(
   deps: GiteaTrackerDeps,
@@ -237,14 +237,22 @@ async function readIssues(
     items.push(...parsed)
     total ??= response.total
 
-    // 窗口只覆盖最近更新的若干张票，够数就停，不再往下翻。
-    if (window !== undefined && items.length >= window) break
     // 有总条数就按条数收口；没有时只能一直翻到空页，宁可多一次请求，也不提前截断。
     if (total !== undefined && items.length >= total) break
     if (parsed.length === 0) break
     // 翻到页数上限还没拿完：这份列表不完整，调用方要知道自己拿到的是半份。
     if (page === MAX_PAGES) truncated = true
   }
+
+  items.sort((left, right) => {
+    const leftTime = Date.parse(left.ticket.updatedAt)
+    const rightTime = Date.parse(right.ticket.updatedAt)
+    const byTime =
+      Number.isNaN(leftTime) || Number.isNaN(rightTime)
+        ? right.ticket.updatedAt.localeCompare(left.ticket.updatedAt)
+        : rightTime - leftTime
+    return byTime || left.ticket.ref.localeCompare(right.ticket.ref)
+  })
 
   return {
     items: window === undefined ? items : items.slice(0, window),
