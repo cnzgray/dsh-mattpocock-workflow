@@ -11,12 +11,25 @@ export interface DshLogger {
   error(...args: readonly unknown[]): void
 }
 
+const CONTEXT_ROOT = Symbol.for('cordis.root')
+
 /** 插件拿到的宿主上下文。 */
 export interface DshContext {
+  readonly [CONTEXT_ROOT]?: object
+  readonly root?: object
   logger(name?: string): DshLogger
   get(name: string): unknown
   inject(deps: readonly string[], callback: (scope: DshContext) => void): unknown
-  effect(setup: () => () => void, label?: string): unknown
+  effect(setup: () => () => void | Promise<void>, label?: string): unknown
+}
+
+/**
+ * Cordis 4.3 将根上下文从普通属性迁到 Context.root 符号。
+ * @param scope - 插件上下文。
+ * @returns 同一宿主重载前后共享的根上下文。
+ */
+export function readContextRoot(scope: DshContext): object | undefined {
+  return scope[CONTEXT_ROOT] ?? ('root' in scope ? scope.root : undefined)
 }
 
 /** 收集模式的一路输出。 */
@@ -65,7 +78,7 @@ export interface ConnectionRouteLike {
 /** `connection` 服务里插件用到的部分。 */
 export interface ConnectionLike {
   readonly fetch: {
-    register(route: ConnectionRouteLike): () => Promise<void>
+    register(route: ConnectionRouteLike): () => void | Promise<void>
   }
 }
 

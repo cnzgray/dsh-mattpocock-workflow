@@ -117,7 +117,7 @@ describe('发布载荷', () => {
     }
 
     expect(shape.name).toBe(META.name)
-    expect(shape.inject).toEqual(['subprocess', 'timer'])
+    expect(shape.inject).toEqual(['subprocess'])
     expect(shape.apply).toBe('function')
     expect(shape.hasDefault).toBe(false)
   })

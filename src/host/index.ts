@@ -20,6 +20,7 @@ import { RPC_METHODS, RPC_PATH } from '../protocol/tracker.ts'
 import { createBackendResolver } from './backend-resolver.ts'
 import {
   readConnection,
+  readContextRoot,
   readSkills,
   readSubprocess,
   readTimer,
@@ -41,8 +42,11 @@ const PLUGIN_NAME = '@cnzgray/dsh-mattpocock-workflow'
 /** 插件名：Cordis 用它标记插件条目。 */
 export const name = PLUGIN_NAME
 
-/** 硬依赖：命令执行与计时服务就绪后才挂载。 */
-export const inject: string[] = ['subprocess', 'timer']
+/** 硬依赖：命令执行服务就绪后挂载，计时服务有新旧两种名称。 */
+export const inject: string[] = ['subprocess']
+
+// 同一宿主重载插件时也必须等旧路由按路径删除完毕。
+const releasing = new WeakMap<object, Promise<void>>()
 
 /**
  * 挂载插件。inject 列出的服务就绪后由 Cordis 调用。
@@ -60,21 +64,52 @@ export function apply(rawCtx: unknown): void {
     registerWorkflowCommands(scope, logger)
   })
 
-  // connection 是可选依赖：没有它时面板仍可加载，只是没有 RPC 通道。
-  ctx.inject(['connection'], (scope) => {
+  watchRpc(ctx, logger)
+}
+
+function watchRpc(scope: DshContext, logger: DshLogger): void {
+  // 两种注入可同时成立。只有最后一个作用域退出才撤销共享路由。
+  const providers = new Set<symbol>()
+  let dispose: (() => Promise<void>) | undefined
+  for (const key of ['std:timer', 'timer']) {
+    scope.inject(['connection', key], (child) => {
+      if (!readTimer(child.get(key))) return
+      const token = Symbol(key)
+      providers.add(token)
+      child.effect(() => () => {
+        providers.delete(token)
+        if (providers.size) return
+        const release = dispose
+        dispose = undefined
+        return release?.()
+      })
+      register()
+    })
+  }
+
+  function register(): void {
+    if (dispose || !providers.size) return
     const connection = readConnection(scope.get('connection'))
     if (connection === undefined) {
       logger.warn('%s', 'connection 服务不可用，工单 RPC 未注册。')
       return
     }
 
+    const owner = readContextRoot(scope) ?? connection
+    const pending = releasing.get(owner)
+    if (pending) {
+      void pending.then(register)
+      return
+    }
+
     const subprocess = readSubprocess(scope.get('subprocess'))
-    const timer = readTimer(scope.get('timer'))
-    if (subprocess === undefined || timer === undefined) {
+    if (subprocess === undefined || !readHostTimer(scope)) {
       logger.warn('%s', 'subprocess 或 timer 服务不可用，工单 RPC 未注册。')
       return
     }
 
+    // 路由和在途超时归插件作用域所有，切换服务时无需重建路由。
+    const timer = liveTimer(scope)
     const rpc = createRpcHandler(
       scope,
       createCommandRunner(subprocess, timer),
@@ -82,27 +117,34 @@ export function apply(rawCtx: unknown): void {
       createLog(logger),
     )
 
-    let dispose: (() => Promise<void>) | undefined
     try {
-      dispose = connection.fetch.register({
+      const handle = createRpcFetchHandler(rpc)
+      let active = true
+      const release = connection.fetch.register({
         path: RPC_PATH,
         methods: ['POST'],
         requestBody: 'buffered',
-        fetch: createRpcFetchHandler(rpc),
+        fetch: (request) =>
+          active ? handle(request) : Promise.resolve(new Response(null, { status: 503 })),
       })
+      dispose = () => {
+        active = false
+        const task = Promise.resolve()
+          .then(release)
+          .catch((error: unknown) => {
+            logger.error('%s %o', '工单 RPC 清理失败：', error)
+          })
+          .finally(() => releasing.delete(owner))
+        releasing.set(owner, task)
+        return task
+      }
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       logger.error('%s %s', '工单 RPC 注册失败：', reason)
       return
     }
-    scope.effect(
-      () => () => {
-        void dispose()
-      },
-      `${PLUGIN_NAME}: ${RPC_PATH}`,
-    )
     logger.info('%s %s', '工单 RPC 已注册：', RPC_PATH)
-  })
+  }
 }
 
 /**
@@ -177,10 +219,30 @@ function createSkillCatalog(scope: DshContext): SkillCatalog {
   }
 }
 
+function liveTimer(scope: DshContext): TimerLike {
+  return {
+    timeout(callback, delay) {
+      const current = readHostTimer(scope)
+      if (!current) throw new Error('计时服务不可用')
+      return current.timeout(callback, delay)
+    },
+  }
+}
+
+function readHostTimer(scope: DshContext): TimerLike | undefined {
+  return readTimer(scope.get('std:timer')) ?? readTimer(scope.get('timer'))
+}
+
 function readHostCapabilities(scope: DshContext): readonly CapabilityDiagnostic[] {
+  const services = {
+    subprocess: readSubprocess(scope.get('subprocess')),
+    timer: readHostTimer(scope),
+    connection: readConnection(scope.get('connection')),
+    skills: readSkills(scope.get('skills')),
+  }
   return HOST_CAPABILITY_IDS.map((id) => ({
     id,
     category: 'host-service' as const,
-    status: scope.get(id) === undefined ? ('missing' as const) : ('present' as const),
+    status: services[id] === undefined ? 'missing' : 'present',
   }))
 }
