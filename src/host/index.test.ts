@@ -22,9 +22,10 @@ function timer() {
 
 function host(release?: Promise<unknown>) {
   const services = new Map<string, unknown>()
+  const spawn = vi.fn(() => ({ collected: {}, done: Promise.resolve({ exitCode: 0 }) }))
   services.set('subprocess', {
     resolveExecutable: (command: string) => Promise.resolve(command),
-    spawn: () => ({ collected: {}, done: Promise.resolve({ exitCode: 0 }) }),
+    spawn,
   })
   const routes = new Map<string, ConnectionRouteLike>()
   const register = vi.fn((route: ConnectionRouteLike) => {
@@ -96,7 +97,7 @@ function host(release?: Promise<unknown>) {
       }),
     )
   }
-  return { services, provide, connection, load, request, register, logger, routes }
+  return { spawn, services, provide, connection, load, request, register, logger, routes }
 }
 
 it.each(['std:timer', 'timer'])('仅提供 %s 时可读取 Markdown 快照', async (key) => {
@@ -231,4 +232,37 @@ it('不可用的新计时器不会放行命令或遮蔽旧计时器，诊断按�
       ],
     },
   })
+})
+
+it('环境检查读取请求体时撤销唯一计时器，不泄漏拒绝或执行无超时命令，重供后恢复', async () => {
+  const h = host()
+  h.services.set('connection', h.connection).set('std:timer', timer())
+  const unload = h.load()
+  const route = h.routes.get(RPC_PATH)
+  if (!route) throw new Error('未注册 RPC')
+  const request = new Request('http://localhost' + RPC_PATH, {
+    method: 'POST',
+    body: JSON.stringify({ method: 'env.check', params: { workspaceRoot } }),
+  })
+  const unhandled = vi.fn()
+  process.on('unhandledRejection', unhandled)
+  try {
+    const pending = route.fetch(request)
+    expect(request.bodyUsed).toBe(true)
+    h.provide('std:timer')
+    const response = await pending
+    expect(await response.json()).toMatchObject({ ok: true, result: { backend: null } })
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(h.spawn).not.toHaveBeenCalled()
+    expect(unhandled).not.toHaveBeenCalled()
+  } finally {
+    process.off('unhandledRejection', unhandled)
+  }
+  const replacement = timer()
+  h.provide('timer', replacement)
+  const recovered = await h.request('env.check')
+  expect(await recovered.json()).toMatchObject({ ok: true, result: { backend: 'markdown' } })
+  expect(replacement.timeout).toHaveBeenCalledWith(expect.any(Function), 30_000)
+  expect(h.spawn).toHaveBeenCalled()
+  await unload()
 })

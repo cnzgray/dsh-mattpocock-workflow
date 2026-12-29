@@ -27,6 +27,22 @@ describe('探测超时', () => {
     await expect(deadline(new Promise<never>(() => undefined))).resolves.toEqual({ ok: false })
   })
 
+  it('计时器注册失败时立即拒绝并保留原错误，不等待进行中的探测', async () => {
+    const error = new Error('计时服务已撤销')
+    const deadline = createProbeDeadline(
+      {
+        timeout() {
+          throw error
+        },
+      },
+      50,
+    )
+    const task = Promise.withResolvers<string>()
+
+    await expect(deadline(task.promise)).rejects.toBe(error)
+    task.reject(new Error('稍后失败的探测'))
+  })
+
   it('任务自身失败时把错误抛给调用方', async () => {
     const deadline = createProbeDeadline(fakeTimer(), 50)
 

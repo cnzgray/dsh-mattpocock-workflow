@@ -24,11 +24,18 @@ export function createProbeDeadline(timer: TimerLike, timeoutMs: number): ProbeD
   return <T>(task: Promise<T>): Promise<ProbeDeadlineResult<T>> => {
     const { promise, resolve, reject } = Promise.withResolvers<ProbeDeadlineResult<T>>()
     let settled = false
-    const dispose = timer.timeout(() => {
-      if (settled) return
+    let dispose: () => void
+    try {
+      dispose = timer.timeout(() => {
+        if (settled) return
+        settled = true
+        resolve({ ok: false })
+      }, timeoutMs)
+    } catch (error) {
+      // 在途请求可能刚失去计时服务。向调用方报告失败，仍需接住已启动探测的拒绝。
       settled = true
-      resolve({ ok: false })
-    }, timeoutMs)
+      reject(error)
+    }
 
     task.then(
       (value) => {
